@@ -1,0 +1,47 @@
+{
+  "name": "unifaat-2026-frontend-bim01",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node _web.js",
+    "dev": "./node_modules/.bin/nodemon _web.js"
+  },
+  "type": "module",
+  "author": "Luan Tavares",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1181.0",
+    "@fortawesome/fontawesome-free": "^7.3.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "amqplib": "^2.2.0",
+    "axios": "^1.20.0",
+    "bcrypt": "^6.0.0",
+    "bootstrap": "^5.3.8",
+    "chalk": "^5.6.2",
+    "commander": "^15.0.0",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.4.2",
+    "ejs": "^7.0.1",
+    "express": "^5.2.1",
+    "express-fileupload": "^1.5.2",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.20.0",
+    "prom-client": "^15.1.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "redis": "^6.3.1",
+    "sequelize": "^6.37.8",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "nodemon": "^3.1.14",
+    "typescript": "^5.9.3",
+    "vite": "^8.2.2"
+  }
+}
