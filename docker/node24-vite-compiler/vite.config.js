@@ -45,18 +45,20 @@ export default defineConfig({
         manifest: true,
         rollupOptions: {
             input: [
+                // Uma entrada por view: cada .html carrega o seu js/pages/<view>.tsx
                 "./resources/index.html",
-                "./resources/tasks.html",
-                // Entradas avulsas, usadas pelas Views (EJS) via helper vite()
+                "./resources/login.html",
+                "./resources/users.html",
+                "./resources/profile.html",
+                "./resources/picture.html",
+                "./resources/addresses.html",
+                "./resources/courses.html",
+                "./resources/enrollment.html",
+                "./resources/search.html",
+                "./resources/chat.html",
+                // Entradas avulsas, ainda usadas pelas Views EJS do curso via helper vite()
                 "./resources/css/app.css",
-                "./resources/js/app.ts",
-                "./resources/js/pages/login.tsx",
-                "./resources/js/pages/tasks.tsx",
-                "./resources/js/pages/users.tsx",
-                "./resources/js/pages/counter.tsx",
-                "./resources/js/pages/refs.tsx",
-                "./resources/js/pages/hooks.tsx",
-                "./resources/js/pages/chat.tsx"
+                "./resources/js/app.ts"
             ],
             output: {
                 assetFileNames: 'src/[name].[hash][extname]',

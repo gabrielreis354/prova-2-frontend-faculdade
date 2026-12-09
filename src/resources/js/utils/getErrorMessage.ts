@@ -1,10 +1,15 @@
-import { AxiosError } from "axios";
+import { AxiosError } from "axios"
 
-/** Mensagem de erro da API (campo "error") ou o texto padrão informado. */
-export function getErrorMessage(error: unknown, fallback: string): string {
-  if (!(error instanceof AxiosError)) return fallback;
+type ApiError = { error?: string }
 
-  const data: { error?: string } | undefined = error.response?.data;
+/** Mensagem legível de um erro desconhecido: o campo "error" da API, a mensagem do Error ou o texto padrão. */
+export const getErrorMessage = (error: unknown, fallback = "Algo deu errado. Tente novamente."): string => {
+    if (error instanceof AxiosError) {
+        const data: ApiError | undefined = error.response?.data
+        return data?.error ?? fallback
+    }
 
-  return data?.error ?? fallback;
+    if (error instanceof Error) return error.message || fallback
+
+    return fallback
 }

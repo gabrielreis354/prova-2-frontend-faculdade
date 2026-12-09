@@ -1,24 +1,25 @@
-// A mensagem que viaja pelo túnel: o servidor websocket carimba a hora (sentAt)
-export type ChatMessage = {
-    name: string
-    text: string
-    sentAt: number
+import type { Message, User } from "./models"
+
+// Quem está online numa sala: só id e nome (derivado do User)
+export type OnlineUser = Pick<User, "id" | "name">
+
+export type RoomPayload = { roomId: number }
+export type SendMessagePayload = RoomPayload & Pick<Message, "text">
+export type OnlinePayload = RoomPayload & { users: OnlineUser[] }
+export type TypingPayload = RoomPayload & Pick<Message, "userId" | "userName">
+export type ChatErrorPayload = { error: string }
+
+// O que o CLIENTE emite. Nunca manda userId nem nome: o servidor tira do token (cookie no handshake)
+export interface ClientToServerEvents {
+    "chat:join": (payload: RoomPayload) => void
+    "chat:message": (payload: SendMessagePayload) => void
+    "chat:typing": (payload: RoomPayload) => void
 }
 
-// Quem está online: o servidor websocket junta a lista de todas as réplicas e manda em presence:list
-export type OnlineUser = {
-    id: string
-    name: string
-    ip: string
+// O que o SERVIDOR emite
+export interface ServerToClientEvents {
+    "chat:online": (payload: OnlinePayload) => void
+    "chat:message": (payload: Message) => void
+    "chat:typing": (payload: TypingPayload) => void
+    "chat:error": (payload: ChatErrorPayload) => void
 }
-
-// "fulano entrou na sala": o aviso de quem acabou de dar chat:join
-export type ChatJoin = {
-    name: string
-    sentAt: number
-}
-
-// A lista da sala mistura mensagens e avisos
-export type ChatFeedItem =
-    | { kind: "message"; message: ChatMessage }
-    | { kind: "join"; join: ChatJoin }

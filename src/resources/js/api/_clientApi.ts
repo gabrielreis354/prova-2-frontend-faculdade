@@ -1,8 +1,27 @@
-import axios from "axios";
+import axios, { AxiosError } from "axios"
+import { clearAuthCookie, LOGIN_PATH, redirectToLogin } from "../utils/authCookie"
 
-const apiClient = axios.create({
-  baseURL: "http://localhost:8080",
-  withCredentials: true, // Envia cookies automaticamente
-});
+// O ÚNICO cliente Axios do frontend: tudo passa pelo Nginx em /api e o cookie vai sozinho
+const clientApi = axios.create({
+    baseURL: "/api",
+    withCredentials: true,
+})
 
-export default apiClient;
+// 401 (token ausente, inválido ou expirado): apaga o cookie e volta ao login.
+// Na própria tela de login o 401 é "senha errada": deixa o erro chegar no formulário.
+clientApi.interceptors.response.use(
+    (response) => response,
+    (error: unknown) => {
+        const isUnauthorized = error instanceof AxiosError && error.response?.status === 401
+        const isOnLoginPage = window.location.pathname.startsWith(LOGIN_PATH)
+
+        if (isUnauthorized && !isOnLoginPage) {
+            clearAuthCookie()
+            redirectToLogin()
+        }
+
+        return Promise.reject(error)
+    }
+)
+
+export default clientApi
