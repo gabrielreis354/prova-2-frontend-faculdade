@@ -1,150 +1,46 @@
 /**
- * Arquivo principal de rotas da aplicação.
- * Define todas as rotas da API REST e servindo de arquivos estáticos.
+ * Rotas da API (o Nginx remove o prefixo /api/ antes de chegar aqui).
+ *
+ * Públicas: POST /login e POST /users (cadastro).
+ * Todo o resto passa pelo AuthMiddleware: o token vem do cookie auth_token.
  */
+import express, { Router } from 'express'
+import fileUpload from 'express-fileupload'
+import ParseCookiesMiddleware from '../app/Http/Middlewares/ParseCookiesMiddleware.js'
+import MetricsMiddleware from '../app/Http/Middlewares/MetricsMiddleware.js'
+import AuthMiddleware from '../app/Http/Middlewares/AuthMiddleware.js'
+import ErrorMiddleware from '../app/Http/Middlewares/ErrorMiddleware.js'
+import MetricsController from '../app/Http/Controllers/MetricsController.js'
+import Return404Controller from '../app/Http/Controllers/Return404Controller.js'
+import LoginController from '../app/Http/Controllers/Auth/LoginController.js'
+import CreateUserController from '../app/Http/Controllers/Users/CreateUserController.js'
+import ListUserController from '../app/Http/Controllers/Users/ListUserController.js'
+import meRouter from './apis/meRouter.js'
+import courseRouter from './apis/courseRouter.js'
 
-import { Router } from 'express';
-import express from 'express';
-import path from 'path';
-import CONSTANTS from '../bootstrap/config.js';
-import ListFilesController from '../app/Http/Controllers/ListFilesController.js';
-import GetFileController from '../app/Http/Controllers/GetFileController.js';
-import Return404Controller from '../app/Http/Controllers/Return404Controller.js';
-import userRouter from './apis/userRouter.js';
-import fileUpload from 'express-fileupload';
-import swaggerUi from 'swagger-ui-express';
-import LoginController from '../app/Http/Controllers/LoginController.js';
-import ReportController from '../app/Http/Controllers/ReportController.js';
-import MetricsController from '../app/Http/Controllers/MetricsController.js';
-import MetricsMiddleware from '../app/Http/Middlewares/MetricsMiddleware.js';
-import ToggleCacheController from '../app/Http/Controllers/ToggleCacheController.js';
-import AdminMiddleware from '../app/Http/Middlewares/AdminMiddleware.js';
-import AuthMiddleware from '../app/Http/Middlewares/AuthMiddleware.js';
-import AuthTokenMiddleware from '../app/Http/Middlewares/AuthTokenMiddleware.js';
-import CorsMiddleware from '../app/Http/Middlewares/CorsMiddleware.js';
-import ParseCookiesMiddleware from '../app/Http/Middlewares/ParseCookiesMiddleware.js';
-import SwaggerDoc from '../app/Http/SwaggerDoc.js';
-import HelloWorldController from '../app/Http/Controllers/Views/HelloWorldController.js';
-import LoginViewController from '../app/Http/Controllers/Views/LoginViewController.js';
-import RedirectIfAuthenticatedMiddleware from '../app/Http/Middlewares/RedirectIfAuthenticatedMiddleware.js';
-import RedirectIfGuestMiddleware from '../app/Http/Middlewares/RedirectIfGuestMiddleware.js';
-import ChatViewController from '../app/Http/Controllers/Views/ChatViewController.js';
-import LogoutController from '../app/Http/Controllers/Views/LogoutController.js';
-import UsersViewController from '../app/Http/Controllers/Views/UsersViewController.js';
+const router = Router()
 
-const router = Router();
+/** Mede toda requisição (Prometheus). O /metrics é coletado direto no nodeweb; o Nginx responde 404 de fora */
+router.use(MetricsMiddleware)
+router.get('/metrics', MetricsController)
 
-/**
- * Middleware de CORS
- * Libera o acesso à API para o front-end de desenvolvimento (Vite)
- */
-router.use(CorsMiddleware);
+router.use(ParseCookiesMiddleware)
+router.use(express.json())
+router.use(express.urlencoded({ extended: true }))
+router.use(fileUpload())
 
-/**
- * Métricas: mede a duração de toda requisição (histograma do Prometheus)
- */
-router.use(MetricsMiddleware);
+/** Sem token */
+router.post('/login', LoginController)
+router.post('/users', CreateUserController)
 
-/**
- * Endpoint que o Prometheus coleta (o nginx bloqueia o acesso de fora)
- * GET /metrics
- */
-router.get('/metrics', MetricsController);
+/** Daqui para baixo, só com cookie auth_token válido */
+router.use(AuthMiddleware)
 
-/**
- * Middleware para parsear cookies
- * Permite ler cookies nas requisições
- */
-router.use(ParseCookiesMiddleware);
+router.get('/users', ListUserController)
+router.use('/me', meRouter)
+router.use('/courses', courseRouter)
 
-/**
- * Middleware para parsear requisições com Content-Type: application/json
- * Permite receber e processar dados JSON no body das requisições
- */
-router.use(express.json());
+router.use(Return404Controller)
+router.use(ErrorMiddleware)
 
-/**
- * Middleware para parsear requisições com Content-Type: application/x-www-form-urlencoded
- * Permite receber dados enviados por formulários HTML tradicionais
- */
-router.use(express.urlencoded({ extended: true }));
-
-/**
- * Middleware para upload de arquivos
- * Adiciona suporte a multipart/form-data para envio de arquivos
- */
-router.use(fileUpload());
-
-/**
- * Rota para obter um arquivo específico
- * GET /arquivo?file=nome_do_arquivo
- */
-router.get("/arquivo", GetFileController);
-
-/**
- * Rota raiz que lista todos os arquivos disponíveis na pasta 'public'
- * GET /
- */
-router.get('/', ListFilesController);
-
-/**
- * Middleware para servir arquivos estáticos da pasta 'public'
- * Qualquer arquivo em public/ será acessível diretamente
- * Ex: public/teste.css será acessível em /teste.css
- */
-router.use(express.static(path.join(CONSTANTS.DIR, 'public')));
-
-/**
- * ========================================
- * VIEWS (HTML montado no servidor com EJS)
- * ========================================
- */
-
-/** Hello world: GET /hello?nome=Luan */
-router.get('/hello', HelloWorldController);
-
-/** Chat em tempo real (React + WebSocket): View pública, sem login; o nome é digitado na própria tela. O túnel abre em /socket.io/ (nginx → container websocket) */
-router.get('/chat', ChatViewController);
-
-/** Login: se já tem sessão válida, o middleware redireciona antes do HTML existir */
-router.get('/login', RedirectIfAuthenticatedMiddleware, LoginViewController);
-
-/** Logout: o cookie auth_token é HttpOnly, só o servidor consegue apagá-lo */
-router.get('/logout', LogoutController);
-
-/** Usuários (React dentro da View): mesmo middleware, que verifica o JWT antes de renderizar */
-router.get('/usuarios', RedirectIfGuestMiddleware, UsersViewController);
-
-/**
- * Rota de documentação Swagger
- * Usa swagger-ui-express com o spec gerado pelo DocSwaggerController.
- */
-router.use('/docs', swaggerUi.serve, swaggerUi.setup(SwaggerDoc()));
-
-/**
- * ========================================
- * ROTAS DE API REST
- * ========================================
- */
-
-/** Login */
-router.post('/api/login', LoginController);
-
-/** Ranking do chat com cache-aside no Redis (o botão do chat dispara requisições aqui) */
-router.get('/api/relatorio', ReportController);
-
-/** Liga/desliga o cache do relatório (só o professor, com ADMIN_TOKEN) */
-router.post('/api/admin/cache', AdminMiddleware, ToggleCacheController);
-
-/** Router para usuários */
-router.use("/users", userRouter);
-
-/**
- * Fallback 404 para requisições não encontradas
- * Captura qualquer rota que não foi definida acima
- * e retorna um erro 404 apropriado
- */
-router.use(Return404Controller);
-
-export default router;
-
+export default router
