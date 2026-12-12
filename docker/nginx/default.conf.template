@@ -1,9 +1,6 @@
-# Servidores WebSocket (réplicas): o nginx distribui as CONEXÕES entre eles. O Docker devolve o IP de cada
-# réplica de nodewebsocket_host; o nginx resolve o nome na subida (réplica nova: nginx -s reload).
-upstream websocket_servers {
-    # ip_hash;  # sticky: só é preciso se o client usar polling; em sala de aula todos saem pelo mesmo IP
-    server nodewebsocket_host:3001;
-}
+# DNS interno do Docker: os nomes dos containers são resolvidos a cada 10 s, então um container que
+# reinicia (e ganha outro IP) volta a ser alcançado sem reiniciar o nginx
+resolver 127.0.0.11 valid=10s ipv6=off;
 
 server {
     
@@ -24,7 +21,9 @@ server {
 
     # API: o frontend chama /api/...; o nginx REMOVE o prefixo (barra final do proxy_pass) e repassa ao Node
     location /api/ {
-        proxy_pass http://nodeweb_host:3000/;
+        set $node_upstream nodeweb_host:3000;
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass http://$node_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -39,7 +38,8 @@ server {
 
     # WebSocket (Socket.IO): repassa o Upgrade, a conexão fica aberta e o nginx escolhe a réplica na abertura do túnel
     location /socket.io/ {
-        proxy_pass http://websocket_servers; # Container(s) do websocket, pela rede interna
+        set $websocket_upstream nodewebsocket_host:3001;
+        proxy_pass http://$websocket_upstream; # Container do websocket, pela rede interna
         proxy_http_version 1.1; # O Upgrade só existe no HTTP/1.1
         proxy_set_header Upgrade $http_upgrade; # Pede a troca de protocolo para websocket
         proxy_set_header Connection "upgrade"; # Mantém a conexão aberta para a troca
@@ -51,7 +51,8 @@ server {
 
     location @node {
 
-        proxy_pass http://nodeweb_host:3000; # "Passa" para o container Node na porta 3000 pelo protocolo HTTP
+        set $node_upstream nodeweb_host:3000;
+        proxy_pass http://$node_upstream; # "Passa" para o container Node na porta 3000 pelo protocolo HTTP
         proxy_http_version 1.1; # Usa versão 1.1 do HTTP para manter conexões persistentes
         proxy_set_header Host $host; # Passa pra frente o host/nome do domínio
         proxy_set_header X-Real-IP $remote_addr; # Passa pra frente o IP de origem
