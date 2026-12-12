@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import GetMeController from '../../app/Http/Controllers/Me/GetMeController.js'
 import UpdateMeController from '../../app/Http/Controllers/Me/UpdateMeController.js'
+import DeleteMeController from '../../app/Http/Controllers/Me/DeleteMeController.js'
 import UploadPictureController from '../../app/Http/Controllers/Me/UploadPictureController.js'
 import GetPictureController from '../../app/Http/Controllers/Me/GetPictureController.js'
 import ListMyAddressesController from '../../app/Http/Controllers/Me/ListMyAddressesController.js'
@@ -18,6 +19,7 @@ export default (() => {
 
     router.get('/', GetMeController)
     router.put('/', UpdateMeController)
+    router.delete('/', DeleteMeController)
 
     router.post('/picture', VerifyImageMiddleware, UploadPictureController)
     router.get('/picture', GetPictureController)

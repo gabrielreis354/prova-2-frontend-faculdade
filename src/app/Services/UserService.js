@@ -3,10 +3,12 @@ import jwt from 'jsonwebtoken'
 import UserModel from '../Models/UserModel.js'
 import SyncElasticJob from '../Jobs/SyncElasticJob.js'
 import HttpError from '../Errors/HttpError.js'
+import CacheService from './CacheService.js'
 import paginate from '../../utils/paginate.js'
 
 const SALT_ROUNDS = 10
 const SYNC_QUEUE = 'sync-elastic'
+const LIST_CACHE = 'users:list'
 const WITH_RELATIONS = [
     'addresses',
     { association: 'courses', through: { attributes: [] } }
@@ -31,6 +33,7 @@ export default {
         const hash = await bcrypt.hash(password, SALT_ROUNDS)
         const { id } = await UserModel.create({ name, email, password: hash })
 
+        await CacheService.forget(LIST_CACHE)
         // O índice do Elasticsearch só é escrito pelo worker: aqui apenas se despacha o Job
         await syncElastic(id)
 
@@ -76,20 +79,47 @@ export default {
         }
 
         await user.update(changes)
+        await CacheService.forget(LIST_CACHE)
         await syncElastic(id)
 
         return this.findById(id)
+    },
+
+    /** Endereços, matrículas e mensagens saem junto (ON DELETE CASCADE); o Job tira o usuário do índice */
+    async remove(id) {
+        const user = await this.findById(id)
+
+        await user.destroy()
+        await CacheService.forget(LIST_CACHE)
+        await syncElastic(id)
+    },
+
+    /** Despacha um Job por usuário e devolve quantos foram. Quem indexa é sempre o worker */
+    async reindex() {
+        const users = await UserModel.findAll({ attributes: ['id'], order: [['id', 'ASC']] })
+
+        for (const { id } of users) {
+            await syncElastic(id)
+        }
+
+        return users.length
     },
 
     async setPicture(id, fileName) {
         const user = await this.findById(id)
 
         await user.update({ picture: fileName })
+        await CacheService.forget(LIST_CACHE)
 
         return this.findById(id)
     },
 
     paginate(pagination) {
         return paginate(UserModel, { ...pagination, order: [['id', 'ASC']] })
+    },
+
+    /** Listagem com cache-aside: { data, isHit } */
+    list({ page, limit }) {
+        return CacheService.remember(`${LIST_CACHE}:page=${page}:limit=${limit}`, () => this.paginate({ page, limit }))
     }
 }

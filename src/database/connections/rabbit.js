@@ -7,14 +7,23 @@ export default (() => {
         quiet: true
     });
 
+    // Uma conexão e um canal por processo. Guardam a PROMESSA: duas chamadas simultâneas esperam a mesma
     let connection = null;
     let channel = null;
+    let isClosing = false;
+    let isResuming = false;
+
+    // Quem consome (worker e websocket) volta a consumir sozinho se o RabbitMQ reiniciar
+    const consumers = [];
 
     const isDocker = process.env.IS_DOCKER === 'true';
     const rabbitHost = process.env.RABBITMQ_HOST || (isDocker ? 'rabbitmq_host' : 'localhost');
     const rabbitPort = process.env.RABBITMQ_PORT || '5672';
     const rabbitUser = process.env.RABBITMQ_USER;
     const rabbitPassword = process.env.RABBITMQ_PASSWORD;
+
+    const maxAttempts = 40; // 40 x 3 s: cobre a primeira subida lenta do RabbitMQ
+    const retryDelaySeconds = 3; // sleep() recebe SEGUNDOS
 
     const rabbitUrl = process.env.RABBITMQ_URL || null;
     const rabbitOptions = {
@@ -25,19 +34,53 @@ export default (() => {
         password: rabbitPassword
     };
 
-    const connect = async () => {
-        if (connection) {
-            return connection;
+    const resumeConsumers = async () => {
+        if (isResuming) {
+            return;
         }
 
-        const maxAttempts = 40; // 40 x 3 s: cobre a primeira subida lenta do RabbitMQ
-        const retryDelaySeconds = 3; // sleep() recebe SEGUNDOS
+        isResuming = true;
 
+        while (isResuming) {
+            try {
+                for (const start of consumers) {
+                    await start();
+                }
+
+                isResuming = false;
+                console.log('RabbitMQ: consumo retomado');
+            } catch (error) {
+                console.error('RabbitMQ: falha ao retomar o consumo:', error.message);
+                await sleep(retryDelaySeconds);
+            }
+        }
+    };
+
+    const handleClose = () => {
+        connection = null;
+        channel = null;
+
+        if (isClosing) {
+            return;
+        }
+
+        console.warn('RabbitMQ: conexão perdida');
+
+        if (consumers.length > 0) {
+            resumeConsumers();
+        }
+    };
+
+    const open = async () => {
         for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
             try {
-                const connectTarget = rabbitUrl || rabbitOptions;
-                connection = await amqpConnect(connectTarget);
-                return connection;
+                const opened = await amqpConnect(rabbitUrl || rabbitOptions);
+
+                // Sem um listener de "error", a queda do RabbitMQ derrubaria o processo inteiro
+                opened.on('error', (error) => console.error('RabbitMQ:', error.message));
+                opened.on('close', handleClose);
+
+                return opened;
             } catch (error) {
                 if (attempt === maxAttempts) {
                     // Só host e porta: a URL/opções carregam usuário e senha e não podem ir para o log
@@ -47,21 +90,36 @@ export default (() => {
 
                 console.warn(`RabbitMQ conexão falhou (tentativa ${attempt}/${maxAttempts}), retry em ${retryDelaySeconds}s...`);
                 await sleep(retryDelaySeconds);
-
-                console.log(`Tentando conectar novamente ao RabbitMQ (tentativa ${attempt + 1}/${maxAttempts})...`);
             }
         }
     };
 
-    const createChannel = async () => {
-        if (!channel) {
-            const conn = await connect();
-            channel = await conn.createChannel();
-        }
-        return channel;
+    const connect = () => {
+        connection = connection ?? open().catch((error) => {
+            connection = null;
+            throw error;
+        });
+
+        return connection;
     };
 
-    const isConnected = () => connection !== null;
+    const openChannel = async () => {
+        const opened = await (await connect()).createChannel();
+
+        opened.on('error', (error) => console.error('RabbitMQ (canal):', error.message));
+        opened.on('close', () => { channel = null; });
+
+        return opened;
+    };
+
+    const createChannel = () => {
+        channel = channel ?? openChannel().catch((error) => {
+            channel = null;
+            throw error;
+        });
+
+        return channel;
+    };
 
     // Exchange explícito (o nome vem por parâmetro): fanout copia a mensagem para TODAS as filas ligadas
     const assertExchange = async (exchange, type = 'fanout', options = { durable: false }) => {
@@ -79,7 +137,7 @@ export default (() => {
     };
 
     // Consumer: cria uma fila DINÂMICA só deste processo (nome vazio, exclusive) e a liga ao exchange
-    const subscribe = async (exchange, onNotification) => {
+    const startSubscription = async (exchange, onNotification) => {
         const ch = await assertExchange(exchange);
         const { queue } = await ch.assertQueue('', { exclusive: true });
 
@@ -96,6 +154,13 @@ export default (() => {
         }, { noAck: true });
     };
 
+    const subscribe = (exchange, onNotification) => {
+        const start = () => startSubscription(exchange, onNotification);
+        consumers.push(start);
+
+        return start();
+    };
+
     const assertQueue = async (queue, options = { durable: true }) => {
         const ch = await createChannel();
         await ch.assertQueue(queue, options);
@@ -108,8 +173,12 @@ export default (() => {
         return ch.sendToQueue(queue, buffer, options);
     };
 
-    const consume = async (queue, onMessage, options = { noAck: false }) => {
+    const startConsumer = async (queue, onMessage, options) => {
         const ch = await assertQueue(queue);
+
+        // Um Job por vez, na ordem da fila: dois Jobs do mesmo registro nunca correm em paralelo
+        await ch.prefetch(1);
+
         return ch.consume(queue, async (msg) => {
             if (!msg) {
                 return;
@@ -117,27 +186,42 @@ export default (() => {
 
             await onMessage(msg, ch);
 
-            if (!options.noAck) {
+            if (options.noAck) {
+                return;
+            }
+
+            try {
                 ch.ack(msg);
+            } catch (error) {
+                // O canal caiu durante o Job: o RabbitMQ entrega a mensagem de novo
+                console.error('RabbitMQ: ack não enviado:', error.message);
             }
         }, options);
     };
 
+    const consume = (queue, onMessage, options = { noAck: false }) => {
+        const start = () => startConsumer(queue, onMessage, options);
+        consumers.push(start);
+
+        return start();
+    };
+
     const close = async () => {
+        isClosing = true;
+
         if (channel) {
-            await channel.close();
-            channel = null;
+            await (await channel).close();
         }
 
         if (connection) {
-            await connection.close();
-            connection = null;
+            await (await connection).close();
         }
+
+        isClosing = false;
     };
 
     return {
         connect,
-        isConnected,
         createChannel,
         assertQueue,
         assertExchange,

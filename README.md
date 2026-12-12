@@ -93,9 +93,7 @@ curl -s localhost:8080/api/me --cookie "auth_token=$TOKEN"
 ⏳ **PENDENTE (Parte 2), apagar este bloco quando cada item estiver entregue e provado:**
 
 - servidor websocket do chat (`chat:join`, `chat:message`, `chat:typing`) e `SaveMessageJob` com o modelo novo de mensagens;
-- rota `GET /search/users` e o Command `reindex`;
-- cache Redis nas listagens, com o cabeçalho `X-Cache`;
 - servidor MCP com as 3 Tools;
-- métricas próprias do Prometheus e o painel do Grafana.
+- painel do Grafana com as métricas próprias (os contadores já existem na API).
 
 Fora isso, nada.

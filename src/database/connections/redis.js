@@ -1,5 +1,8 @@
 import { configDotenv } from 'dotenv'
 import { createClient } from 'redis'
+import { sleep } from '../../utils/sleep.js'
+
+const FIRST_CONNECT_SECONDS = 2
 
 export default (() => {
     configDotenv({
@@ -11,24 +14,28 @@ export default (() => {
     const redisPort = process.env.REDIS_PORT || '6379'
 
     const client = createClient({
-        url: `redis://${redisHost}:${redisPort}`
+        url: `redis://${redisHost}:${redisPort}`,
+        disableOfflineQueue: true   // Redis fora do ar: o comando falha na hora, em vez de prender a requisição
     })
 
     client.on('error', (error) => {
         console.error('Redis:', error.message)
     })
 
-    // Conecta só no primeiro uso (importar o módulo não derruba o processo se o Redis estiver fora).
-    // Uma conexão por processo: quem chegar depois reaproveita a mesma promessa; se falhar, tenta de novo.
-    let connecting = null
+    // Conecta só no primeiro uso (importar o módulo não abre conexão). Depois disso o próprio client reconecta
+    // sozinho; enquanto não estiver pronto, o comando falha rápido e quem chamou segue sem cache.
+    const connect = async () => {
+        if (client.isReady) {
+            return
+        }
 
-    const connect = () => {
-        connecting = connecting ?? client.connect().catch((error) => {
-            connecting = null
-            throw error
-        })
+        if (!client.isOpen) {
+            await Promise.race([client.connect(), sleep(FIRST_CONNECT_SECONDS)])
+        }
 
-        return connecting
+        if (!client.isReady) {
+            throw new Error('Redis indisponível')
+        }
     }
 
     const get = async (key) => {
@@ -42,10 +49,16 @@ export default (() => {
         return client.set(key, value, { expiration: { type: 'EX', value: ttlSeconds } })
     }
 
-    const del = async (key) => {
+    // Apaga todas as chaves que começam com o prefixo (SCAN não trava o Redis, ao contrário do KEYS)
+    const delByPrefix = async (prefix) => {
         await connect()
-        return client.del(key)
+
+        for await (const keys of client.scanIterator({ MATCH: `${prefix}:*`, COUNT: 100 })) {
+            if (keys.length > 0) {
+                await client.del(keys)
+            }
+        }
     }
 
-    return { get, set, del }
+    return { get, set, delByPrefix }
 })()

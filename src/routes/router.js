@@ -15,6 +15,7 @@ import Return404Controller from '../app/Http/Controllers/Return404Controller.js'
 import LoginController from '../app/Http/Controllers/Auth/LoginController.js'
 import CreateUserController from '../app/Http/Controllers/Users/CreateUserController.js'
 import ListUserController from '../app/Http/Controllers/Users/ListUserController.js'
+import SearchUserController from '../app/Http/Controllers/Users/SearchUserController.js'
 import meRouter from './apis/meRouter.js'
 import courseRouter from './apis/courseRouter.js'
 
@@ -37,6 +38,7 @@ router.post('/users', CreateUserController)
 router.use(AuthMiddleware)
 
 router.get('/users', ListUserController)
+router.get('/search/users', SearchUserController)
 router.use('/me', meRouter)
 router.use('/courses', courseRouter)
 

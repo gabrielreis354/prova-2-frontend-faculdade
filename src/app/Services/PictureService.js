@@ -21,6 +21,17 @@ export default {
         return UserService.setPicture(userId, fileName)
     },
 
+    /** Apaga o arquivo da foto (quem limpa o campo no banco, ou o usuário inteiro, é o UserService) */
+    async removeFile(userId) {
+        const { picture } = await UserService.findById(userId)
+
+        if (!picture) {
+            return
+        }
+
+        await fs.rm(path.join(STORAGE, path.basename(picture)), { force: true })
+    },
+
     async pathOf(userId) {
         const { picture } = await UserService.findById(userId)
 

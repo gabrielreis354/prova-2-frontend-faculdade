@@ -19,10 +19,23 @@ export const httpDuration = new Histogram({
     registers: [register]
 })
 
-// Acertos (hit) e erros (miss) do cache do relatório
-export const cacheRequests = new Counter({
-    name: 'cache_requests_total',
-    help: 'Consultas ao cache do relatório, por resultado (hit ou miss)',
-    labelNames: ['result'],
+// Cache das listagens (CacheService): acertos e erros
+export const cacheHits = new Counter({
+    name: 'cache_hits_total',
+    help: 'Leituras respondidas pelo cache (Redis)',
+    registers: [register]
+})
+
+export const cacheMisses = new Counter({
+    name: 'cache_misses_total',
+    help: 'Leituras que não estavam no cache e foram ao Postgres',
+    registers: [register]
+})
+
+// Jobs entregues ao RabbitMQ por ESTE processo
+export const jobsDispatched = new Counter({
+    name: 'jobs_dispatched_total',
+    help: 'Jobs despachados para as filas, por Job',
+    labelNames: ['job'],
     registers: [register]
 })

@@ -2,6 +2,10 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+/**
+ * Lê app/Jobs e devolve um mapa: nome do Job → handle.
+ * O entrypoint não conhece nenhum Job; Job novo = arquivo novo na pasta.
+ */
 export default async function loadJobs(jobsPath) {
     const files = await fs.readdir(jobsPath)
     const jobs = {}
@@ -11,43 +15,18 @@ export default async function loadJobs(jobsPath) {
             continue
         }
 
-        const jobFilePath = path.join(jobsPath, file)
-        const jobModule = await import(pathToFileURL(jobFilePath).href)
-        const fileName = path.basename(file, '.js')
+        const jobModule = await import(pathToFileURL(path.join(jobsPath, file)).href)
+        const job = jobModule.default
 
-        let jobName = fileName
-        let jobHandler = null
-
-        if (jobModule.default) {
-            if (typeof jobModule.default === 'function') {
-                jobHandler = jobModule.default
-            } else if (typeof jobModule.default === 'object' && typeof jobModule.default.handle === 'function') {
-                jobName = jobModule.default.name || fileName
-                jobHandler = jobModule.default.handle
-            }
-        }
-
-        if (!jobHandler) {
-            const jobDefinition = Object.values(jobModule).find(value => typeof value === 'object' && typeof value.handle === 'function')
-
-            if (jobDefinition) {
-                jobName = jobDefinition.name || fileName
-                jobHandler = jobDefinition.handle
-            }
-        }
-
-        if (!jobHandler) {
-            const functionExport = Object.values(jobModule).find(value => typeof value === 'function')
-            if (functionExport) {
-                jobHandler = functionExport
-            }
-        }
-
-        if (!jobHandler) {
+        if (!job || typeof job.handle !== 'function') {
             continue
         }
 
-        jobs[jobName] = jobHandler
+        if (jobs[job.name]) {
+            throw new Error(`Job duplicado: ${job.name} (${file})`)
+        }
+
+        jobs[job.name] = job.handle
     }
 
     return jobs

@@ -2,7 +2,7 @@ import { createJob } from '../../utils/job.js'
 import UserElasticService from '../Services/UserElasticService.js'
 
 /**
- * Disparado pelos controllers de usuário (create, update, delete).
+ * Disparado pelo UserService (create, update, remove e reindex).
  * Recebe só o id: o service busca o estado atual no Postgres e espelha no Elastic.
  */
 export default createJob({
