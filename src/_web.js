@@ -11,6 +11,9 @@ app();
 /** Iniciar roteador */
 const web = express();
 
+/** Não anuncia o framework nas respostas */
+web.disable('x-powered-by');
+
 /** Registrar as Rotas */
 web.use('/', router);
 

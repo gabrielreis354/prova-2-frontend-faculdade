@@ -22,13 +22,16 @@ Requisitos: Docker com Compose v2. As portas 8080, 3002, 3003, 5172 e 15672 prec
 git clone https://github.com/gabrielreis354/prova-2-frontend-faculdade.git
 cd prova-2-frontend-faculdade
 cp .env.example .env
+sh docker/gerar-segredos.sh
 docker compose up -d --build
 docker compose run --rm nodecommand-container node _command.js migrate
 docker compose run --rm nodecommand-container node _command.js seed
 docker compose run --rm nodecommand-container node _command.js reindex
 ```
 
-Variáveis do `.env` que **precisam ser preenchidas**: nenhuma. O `.env.example` já tem valores de desenvolvimento que funcionam como estão.
+Variáveis do `.env` que **precisam ser preenchidas**: nenhuma à mão. As senhas e o `JWT_SECRET` ficam vazios no `.env.example` porque segredo não vai para o git; o `docker/gerar-segredos.sh` os preenche com valores aleatórios, só na sua máquina. No Windows, rode os comandos no WSL ou no Git Bash.
+
+Já tinha o projeto rodando com um `.env` antigo? O Postgres, o RabbitMQ e o Grafana guardam a senha antiga no volume. Apague o `.env`, rode `docker compose down -v` (**apaga os dados locais**) e repita os passos acima.
 
 O `up` demora porque o Vite compila o frontend **dentro do Docker** e o resultado vai para o volume `public-volume`, que o Nginx serve. O RabbitMQ leva alguns segundos para ficar pronto, e os workers e o websocket reconectam sozinhos até ele responder. Confira com `docker compose ps`: todos devem estar `Up`.
 
@@ -37,12 +40,12 @@ O `up` demora porque o Vite compila o frontend **dentro do Docker** e o resultad
 | O que | URL |
 | --- | --- |
 | Aplicação (Nginx) | http://localhost:8080 |
-| Grafana | http://localhost:3002 (usuário `admin`, senha `admin`) |
-| Painel do RabbitMQ | http://localhost:15672 (usuário `faculdade`, senha `faculdade-dev`) |
+| Grafana | http://localhost:3002 (usuário `admin`, senha em `GRAFANA_PASSWORD` no seu `.env`) |
+| Painel do RabbitMQ | http://localhost:15672 (usuário em `RABBITMQ_USER` e senha em `RABBITMQ_PASSWORD` no seu `.env`) |
 | Servidor MCP | http://localhost:3003/mcp |
 | Vite HMR (só desenvolvimento) | http://localhost:5172 |
 
-Portas publicadas no host: Nginx, MCP, Grafana, painel do RabbitMQ e o HMR do Vite. O HMR é um servidor de desenvolvimento das views (não é a aplicação); a porta 5672 do RabbitMQ **não** é publicada, só o painel 15672. Postgres, Redis, Elasticsearch e Prometheus **não têm porta publicada**.
+Portas publicadas no host: Nginx, MCP, Grafana, painel do RabbitMQ e o HMR do Vite. Só o Nginx aceita conexões da rede local; as outras escutam em `127.0.0.1`, ou seja, apenas no próprio computador. O HMR é um servidor de desenvolvimento das views (não é a aplicação); a porta 5672 do RabbitMQ **não** é publicada, só o painel 15672. Postgres, Redis, Elasticsearch e Prometheus **não têm porta publicada**.
 
 ## Usuário de teste
 

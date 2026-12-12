@@ -60,6 +60,7 @@ if (transport === 'stdio') {
     log(`MCP (stdio) pronto com ${tools.length} tools`)
 } else {
     const app = express()
+    app.disable('x-powered-by')
     app.use(express.json())
 
     // Um endpoint só: a IA faz POST /mcp com cada chamada (JSON-RPC). Sem sessão: cada chamada é independente

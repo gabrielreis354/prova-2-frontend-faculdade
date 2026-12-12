@@ -112,7 +112,8 @@ git config user.name "Seu Nome"
 git config user.email "seu-email-do-github@exemplo.com"
 
 # 3. suba o projeto
-cp .env.example .env        # preencha as senhas e o JWT_SECRET
+cp .env.example .env
+sh docker/gerar-segredos.sh # preenche as senhas e o JWT_SECRET
 docker compose up -d --build
 docker compose ps           # todos "Up"
 

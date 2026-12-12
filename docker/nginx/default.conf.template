@@ -2,6 +2,14 @@
 # reinicia (e ganha outro IP) volta a ser alcançado sem reiniciar o nginx
 resolver 127.0.0.11 valid=10s ipv6=off;
 
+# Limite de tentativas de login por IP. Chave vazia = não conta: só o POST de login é limitado.
+# O Express aceita /login, /login/ e /Login, então o padrão cobre as variações (com ou sem /api)
+map "$request_method:$uri" $login_limit_key {
+    default "";
+    "~*^POST:/(api/)?login/*$" $binary_remote_addr;
+}
+limit_req_zone $login_limit_key zone=login:1m rate=10r/m;
+
 server {
     
     listen ${NGINX_PORT}; # Porta em que o NGINX vai escutar, vem do .env
@@ -9,13 +17,34 @@ server {
     root /var/www/; # Diretório raiz dos arquivos estáticos, inseridos do coker compose
     index index.html; # Arquivo padrão a ser carregado, nos arquivos estáticos
 
-    client_max_body_size 100M; # Tamanho máximo permitido do corpo da requisição
+    client_max_body_size 6m; # Foto de até 5 MB (limite da tela) + os cabeçalhos do formulário
+
+    server_tokens off; # Não anuncia a versão do nginx
+
+    # Cabeçalhos de segurança, em toda resposta (inclusive as de erro)
+    add_header X-Content-Type-Options "nosniff" always;          # o navegador não "adivinha" o tipo do arquivo
+    add_header X-Frame-Options "DENY" always;                    # ninguém abre o site dentro de um iframe
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # 10 tentativas de login seguidas por IP; depois, uma a cada 6 s
+    limit_req zone=login burst=9 nodelay;
+    limit_req_status 429;
+
+    # Erros gerados pelo próprio nginx, no formato da API: { "error": "..." }
+    error_page 429 @too_many_requests;
+    error_page 413 @too_large;
+    location @too_many_requests {
+        default_type application/json;
+        return 429 '{"error":"Muitas tentativas de login. Aguarde um minuto."}';
+    }
+    location @too_large {
+        default_type application/json;
+        return 413 '{"error":"Arquivo grande demais. O limite é 5 MB."}';
+    }
 
     # /metrics é do Prometheus: de fora (pelo nginx) devolve 404; o Prometheus coleta direto no nodeweb, pela data-network
-    location = /metrics {
-        return 404;
-    }
-    location = /api/metrics {
+    # O padrão cobre /metrics/ e /Metrics: o Express aceita essas variações, e "location =" deixaria passar
+    location ~* ^/(api/)?metrics/*$ {
         return 404;
     }
 
@@ -32,7 +61,6 @@ server {
     }
 
     location / {
-        autoindex on; # Mostra índice de arquivos se não encontrar o index
         try_files $uri.html $uri $uri/ @node; # Procura o arquivo estático => procura o diretório estático => senao vai para o bloco @node
     }
 

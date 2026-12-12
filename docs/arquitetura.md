@@ -4,7 +4,7 @@ O diagrama abaixo bate com o `docker-compose.yml`: cada caixa é um serviço do 
 
 - **5 entrypoints**, cada um com a sua unidade de execução e um container próprio.
 - **2 redes:** `edge-network` (fronteira) e `data-network` (dados).
-- **Portas publicadas no host:** Nginx (8080), MCP (3003), Grafana (3002), painel do RabbitMQ (15672) e Vite HMR (5172, só para desenvolvimento).
+- **Portas publicadas no host:** Nginx (8080), MCP (3003), Grafana (3002), painel do RabbitMQ (15672) e Vite HMR (5172, só para desenvolvimento). Só o Nginx aceita a rede local; as demais escutam em `127.0.0.1`.
 - **Postgres, Redis, Elasticsearch e Prometheus não têm `ports:`.**
 
 ```mermaid
