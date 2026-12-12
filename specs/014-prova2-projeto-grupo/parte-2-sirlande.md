@@ -8,6 +8,46 @@
 
 > Boa parte já existe no projeto do curso (`src/_worker.js`, `src/_websocket.js`, `src/_mcp.js`, `utils/presence.js`, `UserElasticService`, `metrics.js`). O trabalho é **adaptar ao domínio Faculdade e cumprir cada regra da banca**, não reescrever.
 
+## ✅ Estado atual da `main` (12/12): o que já está pronto para você
+
+A Parte 1 (Gabriel) e a Parte 3 (Weslley) estão na `main`. **Comece com `git pull` na `main` e crie as suas branches a partir dela** (`p2/...`).
+
+**Já existe, é só usar:**
+- `CourseService.isEnrolled(userId, courseId)` e `UserService.findById(id)`: use no `chat:join` e para o nome do autor (nunca confie no que o cliente manda).
+- `utils/paginate.js` (`readPagination`, `paginate`) para a busca e as listagens.
+- `HttpError` + `ErrorMiddleware`: lance `new HttpError(status, mensagem)` no Service e o Controller não precisa de `try/catch`.
+- `SyncElasticJob` (renomeado) já é **despachado** no cadastro e na edição de usuário, na fila `sync-elastic`, e o worker já consome.
+- Os containers `nodeworkersyncelastic` e `nodeworkersavemessage` já existem no compose, assim como a rota `/api/metrics` bloqueada no Nginx.
+- `AuthMiddleware` coloca o dono do token em `request.userId`.
+
+**Ainda é seu (e está quebrado ou faltando de propósito):**
+
+| O que | Onde | Observação |
+| --- | --- | --- |
+| `GET /search/users` | novo `Users/SearchUserController` + linha em `routes/router.js` (depois do `AuthMiddleware`) | use `UserElasticService.search`, resposta paginada |
+| `UserElasticService.toDocument` | `app/Services/UserElasticService.js` | ainda monta `job_title`, `bio`, `city`..., que não existem mais: indexar só `name` e `email` |
+| Cache | `ListUserController` e `ListCourseController` + `CacheService` | `X-Cache: HIT/MISS`; invalidar em POST/PUT/DELETE |
+| Command `reindex` | `app/Commands/ReindexCommand.js` | despacha um `SyncElasticJob` por usuário, **não indexa direto** |
+| Websocket | `_websocket.js` e `app/Events/Chat/*` | JWT no handshake; hoje ainda é o chat antigo (`@ia`, nome livre) |
+| `SaveMessageJob` | `app/Jobs/SaveMessageJob.js` | ainda grava `ip`, `name`, `message`, `date`; a tabela agora é `course_id`, `user_id`, `text`, `created_at` |
+| Tools do MCP | `app/Tools/*` | trocar pelas 3 do domínio; `UltimasMensagensTool` e `RankingChatTool` usam as colunas antigas |
+| Jobs de exemplo | `app/Jobs/ExampleJob.js`, `AskAssistantJob.js`, `app/Services/AssistantService.js` | apagar (Bedrock = custo AWS, fora do escopo) |
+| Métricas e Grafana | `utils/metrics.js`, `docker/grafana/provisioning/**` | `cache_requests_total` vira `cache_hits_total` e `cache_misses_total`, mais `jobs_dispatched_total` |
+
+**Como rodar na sua máquina:**
+```sh
+git pull && cp .env.example .env          # os valores já funcionam sem editar
+docker compose up -d --build              # 1ª vez: alguns minutos
+docker compose run --rm nodecommand-container node _command.js migrate
+docker compose run --rm nodecommand-container node _command.js seed
+# http://localhost:8080  ·  login: teste@exemplo.com / 123456
+```
+- Se a **porta 8080** estiver ocupada, troque `NGINX_WEB_PORT` só no seu `.env`.
+- No WSL, o Nodemon pode **não perceber** mudanças em arquivos de `/mnt/c`: se a API ou o worker continuar com o código antigo, rode `docker compose restart <serviço>`.
+- Ao terminar de testar: `docker compose down` (libera a memória; o Elasticsearch é pesado).
+
+**Quando terminar, no README da raiz:** apague o bloco "⏳ PENDENTE (Parte 2)" e confira se cada linha da tabela "Como provar cada servidor" funciona com o seu código. Cole as saídas reais no PR.
+
 ## Preparação · 07–08/12
 1. Aceitar o convite de colaboradora no GitHub, clonar `gabrielreis354/prova-2-frontend-faculdade` e configurar `git config user.name` e `user.email` **com a sua conta**.
 2. `cp .env.example .env`, preencher e subir com `docker compose up -d --build`.
