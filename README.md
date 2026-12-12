@@ -5,7 +5,7 @@
 | Integrante | Nome | RA | GitHub | O que fez |
 | --- | --- | --- | --- | --- |
 | 1 | Gabriel Reis Cunha | 6325149 | https://github.com/gabrielreis354 | Docker Compose, redes, modelo de dados, login por cookie, API Contextual (`/me`), CRUDs, upload de foto e matrícula |
-| 2 | Sirlande Martins | 6325269 | https://github.com/PREENCHER-USUARIO-SIRLANDE | Workers e Jobs, Elasticsearch, cache Redis, websocket (chat), servidor MCP, Prometheus e Grafana |
+| 2 | Sirlande Martins | 6325269 | https://github.com/Sir-Jr | Workers e Jobs, Elasticsearch, cache Redis, websocket (chat), servidor MCP, Prometheus e Grafana |
 | 3 | Weslley Lucas | 6325226 | https://github.com/lucaskenway | Frontend React + TypeScript: tipos e generics, cliente da API e as 9 views |
 
 ## Tema
