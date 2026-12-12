@@ -92,7 +92,6 @@ curl -s localhost:8080/api/me --cookie "auth_token=$TOKEN"
 
 ⏳ **PENDENTE (Parte 2), apagar este bloco quando cada item estiver entregue e provado:**
 
-- servidor websocket do chat (`chat:join`, `chat:message`, `chat:typing`) e `SaveMessageJob` com o modelo novo de mensagens;
 - servidor MCP com as 3 Tools;
 - painel do Grafana com as métricas próprias (os contadores já existem na API).
 
