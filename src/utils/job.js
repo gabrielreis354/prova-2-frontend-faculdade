@@ -15,6 +15,9 @@ export function createJob({ name, handle }) {
         throw new Error('Job precisa receber um handle(payload) válido.')
     }
 
+    // Começa em 0: sem isso, o Prometheus só veria a série depois do primeiro Job e não o contaria
+    jobsDispatched.inc({ job: name }, 0)
+
     async function dispatch(queue, payload = {}, options = {}) {
         if (!queue) {
             throw new Error('dispatch requer o parâmetro queue.')

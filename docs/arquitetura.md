@@ -59,8 +59,9 @@ flowchart LR
 
     WEB --> PG
     WEB --> RD
+    WEB -->|busca| ES
     WEB -->|despacha SyncElasticJob| RMQ
-    WS -->|exchange notifications| RMQ
+    WS -->|exchange notifications e SaveMessageJob| RMQ
     WS -->|chat:join confere a matrícula| PG
     MCP --> PG
     MCP --> ES
@@ -74,8 +75,8 @@ flowchart LR
     CMD -->|reindex: despacha Jobs| RMQ
 
     PROM -->|pull /metrics| WEB
+    PROM -->|pull /metrics| WS
     GRAF -->|lê| PROM
-    GRAF -->|lê as mensagens| PG
 ```
 
 ## Redes e portas

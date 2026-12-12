@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { Server } from 'socket.io'
 import app from './bootstrap/app.js'
 import loadEvents from './utils/loadEvents.js'
+import { register } from './utils/metrics.js'
 import { createPresence } from './utils/presence.js'
 import { chatRoom, userRoom } from './utils/rooms.js'
 import socketAuth from './utils/socketAuth.js'
@@ -35,7 +36,18 @@ if (Object.keys(events).length === 0) {
     console.warn('Atenção: nenhum Event registrado em app/Events')
 }
 
-const httpServer = createServer()
+// GET /metrics para o Prometheus, pela data-network. O Nginx só repassa /socket.io/, então o navegador não chega aqui
+const handleHttp = async (request, response) => {
+    if (request.url !== '/metrics') {
+        response.writeHead(404).end()
+        return
+    }
+
+    const metrics = await register.metrics()
+    response.writeHead(200, { 'Content-Type': register.contentType }).end(metrics)
+}
+
+const httpServer = createServer(handleHttp)
 const io = new Server(httpServer, { serveClient: false })
 
 await rabbit.connect()

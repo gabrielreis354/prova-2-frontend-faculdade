@@ -217,12 +217,12 @@ docker compose exec prometheus-container wget -qO- nodeweb_host:3000/metrics | g
 ```
 
 ## Checklist de pronto da Parte 2
-- [ ] Dois workers, um por fila (`sync-elastic` e `save-message`), com logs mostrando os Jobs.
-- [ ] O índice só é escrito pelo `SyncElasticJob`; `reindex` despacha Jobs; sem worker, não atualiza.
-- [ ] `/search/users` com `fuzziness`, paginado e sem `password`.
-- [ ] Cache-aside com TTL em `/users` e `/courses`, invalidação e `X-Cache` HIT/MISS.
-- [ ] Websocket recusa sem JWT; `userId` vem do token; só matriculado entra; 3 Events em 3 arquivos.
-- [ ] `chat:message` não grava no banco: quem grava é o `SaveMessageJob`.
-- [ ] MCP com 3 Tools, boas `description`s, reusando os Services e sem `password`.
-- [ ] `/metrics` com 404 no navegador; Prometheus coletando; painel do Grafana com tráfego.
-- [ ] Saídas dos testes entregues ao Gabriel para o README.
+- [x] Dois workers, um por fila (`sync-elastic` e `save-message`), com logs mostrando os Jobs.
+- [x] O índice só é escrito pelo `SyncElasticJob`; `reindex` despacha Jobs; sem worker, não atualiza.
+- [x] `/search/users` com `fuzziness`, paginado e sem `password`.
+- [x] Cache-aside com TTL em `/users` e `/courses`, invalidação e `X-Cache` HIT/MISS.
+- [x] Websocket recusa sem JWT; `userId` vem do token; só matriculado entra; 3 Events em 3 arquivos.
+- [x] `chat:message` não grava no banco: quem grava é o `SaveMessageJob`.
+- [x] MCP com 3 Tools, boas `description`s, reusando os Services e sem `password`.
+- [x] `/metrics` com 404 no navegador; Prometheus coletando; painel do Grafana com tráfego.
+- [x] Saídas dos testes entregues ao Gabriel para o README.

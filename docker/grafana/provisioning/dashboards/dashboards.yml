@@ -2,7 +2,7 @@
 apiVersion: 1
 
 providers:
-  - name: cache-e-observabilidade
+  - name: faculdade
     type: file
     disableDeletion: false
     updateIntervalSeconds: 10
