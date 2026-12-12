@@ -11,8 +11,6 @@ import ListFilesController from '../app/Http/Controllers/ListFilesController.js'
 import GetFileController from '../app/Http/Controllers/GetFileController.js';
 import Return404Controller from '../app/Http/Controllers/Return404Controller.js';
 import userRouter from './apis/userRouter.js';
-import taskRouter from './apis/taskRouter.js';
-import taskContextRouter from './apis/taskContextRouter.js';
 import fileUpload from 'express-fileupload';
 import swaggerUi from 'swagger-ui-express';
 import LoginController from '../app/Http/Controllers/LoginController.js';
@@ -30,10 +28,6 @@ import HelloWorldController from '../app/Http/Controllers/Views/HelloWorldContro
 import LoginViewController from '../app/Http/Controllers/Views/LoginViewController.js';
 import RedirectIfAuthenticatedMiddleware from '../app/Http/Middlewares/RedirectIfAuthenticatedMiddleware.js';
 import RedirectIfGuestMiddleware from '../app/Http/Middlewares/RedirectIfGuestMiddleware.js';
-import TasksViewController from '../app/Http/Controllers/Views/TasksViewController.js';
-import CounterViewController from '../app/Http/Controllers/Views/CounterViewController.js';
-import RefsViewController from '../app/Http/Controllers/Views/RefsViewController.js';
-import HooksViewController from '../app/Http/Controllers/Views/HooksViewController.js';
 import ChatViewController from '../app/Http/Controllers/Views/ChatViewController.js';
 import LogoutController from '../app/Http/Controllers/Views/LogoutController.js';
 import UsersViewController from '../app/Http/Controllers/Views/UsersViewController.js';
@@ -109,15 +103,6 @@ router.use(express.static(path.join(CONSTANTS.DIR, 'public')));
 /** Hello world: GET /hello?nome=Luan */
 router.get('/hello', HelloWorldController);
 
-/** Contador em React: View pública, sem login e sem middleware (demonstração de estado) */
-router.get('/contador', CounterViewController);
-
-/** Laboratório de referências e efeitos em React: View pública (demonstração de useRef e useEffect) */
-router.get('/refs', RefsViewController);
-
-/** Laboratório do custom hook useAxios (React dentro da View): precisa de sessão, porque o hook chama a API com o cookie */
-router.get('/hooks', RedirectIfGuestMiddleware, HooksViewController);
-
 /** Chat em tempo real (React + WebSocket): View pública, sem login; o nome é digitado na própria tela. O túnel abre em /socket.io/ (nginx → container websocket) */
 router.get('/chat', ChatViewController);
 
@@ -126,9 +111,6 @@ router.get('/login', RedirectIfAuthenticatedMiddleware, LoginViewController);
 
 /** Logout: o cookie auth_token é HttpOnly, só o servidor consegue apagá-lo */
 router.get('/logout', LogoutController);
-
-/** Tasks (React dentro da View): sem sessão válida, o middleware redireciona para /login antes do HTML existir */
-router.get('/tasks', RedirectIfGuestMiddleware, TasksViewController);
 
 /** Usuários (React dentro da View): mesmo middleware, que verifica o JWT antes de renderizar */
 router.get('/usuarios', RedirectIfGuestMiddleware, UsersViewController);
@@ -156,12 +138,6 @@ router.post('/api/admin/cache', AdminMiddleware, ToggleCacheController);
 
 /** Router para usuários */
 router.use("/users", userRouter);
-
-/** Router para tarefas aninhadas em usuários */
-router.use("/users/:idUser/tasks", taskRouter);
-
-/** Router para tarefas do usuário autenticado (API contextual — idUser vem do JWT, não da URL) */
-router.use("/me/tasks", AuthTokenMiddleware, taskContextRouter);
 
 /**
  * Fallback 404 para requisições não encontradas

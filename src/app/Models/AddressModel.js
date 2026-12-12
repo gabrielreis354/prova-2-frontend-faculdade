@@ -1,8 +1,8 @@
 import { DataTypes } from 'sequelize'
 import sequelize from '../../database/connections/sequelize.js'
 
-const TaskModel = sequelize.define(
-    'TaskModel',
+const AddressModel = sequelize.define(
+    'AddressModel',
     {
         id: {
             type: DataTypes.INTEGER,
@@ -10,28 +10,32 @@ const TaskModel = sequelize.define(
             autoIncrement: true
         },
 
+        user_id: {
+            type: DataTypes.INTEGER,
+            allowNull: false
+        },
+
         name: {
             type: DataTypes.TEXT,
             allowNull: false
         },
 
-        is_done: {
-            type: DataTypes.BOOLEAN,
-            defaultValue: false,
+        district: {
+            type: DataTypes.TEXT,
             allowNull: false
         },
 
-        id_user: {
-            type: DataTypes.INTEGER,
+        city: {
+            type: DataTypes.TEXT,
             allowNull: false
         }
     },
     {
-        tableName: 'tasks',
+        tableName: 'addresses',
         timestamps: true,
         createdAt: 'created_at',
         updatedAt: 'updated_at'
     }
 )
 
-export default TaskModel
+export default AddressModel
