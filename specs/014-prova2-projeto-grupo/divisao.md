@@ -56,6 +56,7 @@ A Parte 1 vale mais pontos porque é a **fundação**: sem ela no ar, nada sobe.
 | `GET /search/users?q&page&limit` | `Paginated<User>` |
 | `GET /me` | `User` (com `addresses` e `courses`) |
 | `PUT /me` | `User` |
+| `DELETE /me` | — (exclui a própria conta e a tira do índice de busca) |
 | `POST /me/picture` | multipart, campo `picture` |
 | `GET /me/picture` | o arquivo da imagem |
 | `GET /me/addresses` | lista de endereços |

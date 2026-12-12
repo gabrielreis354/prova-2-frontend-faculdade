@@ -8,6 +8,10 @@ export const loginSchema = z.object({
     password: z.string().min(1, 'Informe a senha')
 })
 
+export const searchSchema = z.object({
+    q: z.string({ error: 'Informe o termo da busca em "q"' }).trim().min(1, 'Informe o termo da busca em "q"').max(100, 'Termo de busca longo demais')
+})
+
 export const createUserSchema = z.object({
     name: z.string().trim().min(1, 'Informe o nome'),
     email: z.string().trim().pipe(z.email('E-mail inválido')),

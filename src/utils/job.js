@@ -1,11 +1,17 @@
 import rabbit from '../database/connections/rabbit.js'
+import { jobsDispatched } from './metrics.js'
 
+/**
+ * Job: a unidade de execução do worker. handle(payload) roda no worker; dispatch(queue, payload) é o que a API,
+ * o websocket e os Commands chamam: só publica na fila e segue.
+ * A conexão com o RabbitMQ é uma por processo e fica aberta: fechar a cada dispatch derrubaria um envio simultâneo.
+ */
 export function createJob({ name, handle }) {
     if (!name || typeof name !== 'string') {
         throw new Error('Job precisa receber um name válido.')
     }
 
-    if (!handle || typeof handle !== 'function') {
+    if (typeof handle !== 'function') {
         throw new Error('Job precisa receber um handle(payload) válido.')
     }
 
@@ -14,29 +20,9 @@ export function createJob({ name, handle }) {
             throw new Error('dispatch requer o parâmetro queue.')
         }
 
-        if (!name || typeof name !== 'string') {
-            throw new Error('dispatch requer o nome do job como string.')
-        }
-
-        // Fecha só a conexão que o próprio dispatch abriu: no websocket a conexão já está aberta
-        // (assina o exchange) e fechá-la derrubaria o chat inteiro
-        const wasConnected = rabbit.isConnected()
-
-        await rabbit.connect()
-
-        try {
-            return await rabbit.publish(queue, { job: name, payload }, options)
-        } finally {
-            if (!wasConnected) {
-                await rabbit.close()
-            }
-        }
+        await rabbit.publish(queue, { job: name, payload }, options)
+        jobsDispatched.inc({ job: name })
     }
 
-    return {
-        name,
-        handle,
-        dispatch
-    }
+    return { name, handle, dispatch }
 }
-
