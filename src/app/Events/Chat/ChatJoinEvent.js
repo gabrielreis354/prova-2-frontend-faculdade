@@ -1,23 +1,38 @@
 import { createEvent } from '../../../utils/event.js'
+import { chatRoom, isChatRoom } from '../../../utils/rooms.js'
+import CourseService from '../../Services/CourseService.js'
 
 /**
- * Chat: o client entra na sala e diz o nome (chat:join), logo depois de o túnel abrir.
- * O nome fica no próprio socket (socket.data), a presença é publicada para as outras réplicas e a sala é avisada (chat:joined).
+ * Entrar na sala de um curso: só quem é matriculado (N×N), conferido no Service com o userId do token.
+ * Um socket fica em uma sala por vez. Todos da sala recebem a lista de quem está online (chat:online).
  */
 export default createEvent({
     name: 'chat:join',
-    handle: async (payload, context) => {
-        const name = String(payload?.name ?? '').trim().slice(0, 30)
+    handle: async (payload, { socket }) => {
+        const roomId = Number(payload?.roomId)
 
-        if (!name) {
+        if (!Number.isInteger(roomId) || roomId < 1) {
+            socket.emit('chat:error', { error: 'Sala inválida' })
             return
         }
 
-        context.socket.data.name = name
+        // Trocou de sala de novo antes de a consulta voltar? Vale só o último pedido
+        socket.data.requestedRoomId = roomId
+        const isEnrolled = await CourseService.isEnrolled(socket.data.userId, roomId)
 
-        await context.presence.publish()
+        if (socket.data.requestedRoomId !== roomId) {
+            return
+        }
 
-        // "fulano entrou na sala": vai pelo exchange, então chega a quem está em qualquer réplica
-        await context.notify('chat:joined', { name, sentAt: Date.now() })
+        for (const room of [...socket.rooms].filter(isChatRoom)) {
+            socket.leave(room)
+        }
+
+        if (!isEnrolled) {
+            socket.emit('chat:error', { error: 'Você não está matriculado neste curso' })
+            return
+        }
+
+        socket.join(chatRoom(roomId))
     }
 })

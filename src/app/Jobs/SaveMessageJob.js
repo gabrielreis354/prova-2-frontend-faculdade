@@ -1,17 +1,12 @@
 import { createJob } from '../../utils/job.js'
-import MessageModel from '../Models/MessageModel.js'
+import ChatService from '../Services/ChatService.js'
 
-/**
- * Fila save-message. Disparado pelo Event chat:message do websocket: o websocket só distribui a mensagem
- * e entrega este job a um worker, que grava no Postgres (ip, name, message, date) fora do túnel.
- */
+/** Fila save-message: o Event chat:message despacha e este worker grava a mensagem no Postgres */
 export default createJob({
     name: 'SaveMessageJob',
-    handle: async (payload) => {
-        const { ip, name, message, sentAt } = payload
+    handle: async ({ courseId, userId, text, sentAt }) => {
+        const { id } = await ChatService.save({ courseId, userId, text, sentAt })
 
-        await MessageModel.create({ ip, name, message, date: new Date(sentAt) })
-
-        console.log(`Mensagem de ${name} (${ip}) salva no Postgres`)
+        console.log(`Mensagem ${id} do usuário ${userId} salva na sala ${courseId}`)
     }
 })

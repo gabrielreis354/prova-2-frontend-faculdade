@@ -3,12 +3,18 @@ import { createServer } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Server } from 'socket.io'
+import app from './bootstrap/app.js'
 import loadEvents from './utils/loadEvents.js'
 import { createPresence } from './utils/presence.js'
+import { chatRoom, userRoom } from './utils/rooms.js'
+import socketAuth from './utils/socketAuth.js'
 import rabbit from './database/connections/rabbit.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+
+/** Inicializador (variáveis de ambiente e relações dos Models) */
+app()
 
 const program = new Command()
 
@@ -34,41 +40,46 @@ const io = new Server(httpServer, { serveClient: false })
 
 await rabbit.connect()
 
-// O Event só enxerga "notify": o exchange fica preso aqui, na hora de montar
-const notify = (event, payload) => rabbit.notify(exchange, event, payload)
+const PRESENCE_EVENT = 'presence:instance'
 
-// Quem está online: cada réplica só conhece os sockets dela, então a lista circula pelo exchange
-const presence = createPresence({ io, notify })
+// O Event só enxerga "socket" e "notify": o exchange fica preso aqui, na hora de montar.
+// exceptUserId: quem NÃO deve receber (ex.: "digitando" não volta para quem digita)
+const notify = (event, payload, { exceptUserId } = {}) => rabbit.notify(exchange, event, { payload, exceptUserId })
+
+const presence = createPresence({
+    io,
+    publish: (payload) => rabbit.notify(exchange, PRESENCE_EVENT, { payload })
+})
+
+// Sem JWT válido no cookie, a conexão nem abre
+io.use(socketAuth)
 
 io.on('connection', (socket) => {
-    console.log(`Cliente conectado: ${socket.id}`)
+    const { userId } = socket.data
 
-    // Quem entra já recebe a lista de quem está online
-    socket.emit('presence:list', presence.list())
+    console.log(`Cliente conectado: ${socket.id} (usuário ${userId})`)
+    socket.join(userRoom(userId))
 
     for (const event of Object.values(events)) {
         socket.on(event.name, (payload) => {
-            event.handle(payload, { socket, notify, presence }).catch((error) => {
+            event.handle(payload, { socket, notify }).catch((error) => {
                 console.error(`Erro no Event ${event.name}:`, error)
+                socket.emit('chat:error', { error: 'Não foi possível concluir. Tente novamente.' })
             })
         })
     }
 
-    socket.on('disconnect', () => {
-        console.log(`Cliente saiu: ${socket.id}`)
-        presence.publish().catch((error) => console.error('Erro ao publicar a presença:', error))
-    })
+    socket.on('disconnect', () => console.log(`Cliente saiu: ${socket.id}`))
 })
 
-// Volta do exchange: cria a fila dinâmica DESTE servidor e entrega aos SEUS clients conectados
-await rabbit.subscribe(exchange, (event, payload) => {
-    // A lista de presença das réplicas é só informação de conexão: não vai direto para a tela
-    if (event === 'presence:instance') {
+// Volta do exchange: a fila dinâmica DESTE servidor recebe a cópia e ele entrega aos SEUS clients da sala
+await rabbit.subscribe(exchange, (event, { payload, exceptUserId }) => {
+    if (event === PRESENCE_EVENT) {
         presence.receive(payload)
         return
     }
 
-    io.emit(event, payload)
+    io.to(chatRoom(payload.roomId)).except(userRoom(exceptUserId)).emit(event, payload)
 })
 
 const shutdown = async () => {

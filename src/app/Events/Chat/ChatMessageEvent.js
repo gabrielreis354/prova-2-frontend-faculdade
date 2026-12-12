@@ -1,31 +1,33 @@
 import { createEvent } from '../../../utils/event.js'
-import { ipOf } from '../../../utils/presence.js'
+import { chatRoom } from '../../../utils/rooms.js'
 import SaveMessageJob from '../../Jobs/SaveMessageJob.js'
 
+const MAX_LENGTH = 500
+
 /**
- * Chat: o client emite chat:message pelo túnel WebSocket.
- * O Event NÃO entrega nada na tela: só publica no exchange; cada servidor websocket recebe a cópia
- * na sua fila dinâmica e faz o io.emit para os clients dele (inclusive o autor).
- * Depois, dispara o job SaveMessageJob na fila save-message: quem grava no Postgres é um worker.
+ * Mensagem na sala. O Event NÃO entrega nada na tela nem grava no banco: publica no exchange (cada servidor
+ * websocket entrega aos seus clients) e despacha o SaveMessageJob, que um worker executa.
  */
 export default createEvent({
     name: 'chat:message',
-    handle: async (payload, context) => {
-        const text = String(payload?.text ?? '').trim()
+    handle: async (payload, { socket, notify }) => {
+        const roomId = Number(payload?.roomId)
+        const text = String(payload?.text ?? '').trim().slice(0, MAX_LENGTH)
+
+        // Só está na sala quem passou pela conferência de matrícula do chat:join
+        if (!socket.rooms.has(chatRoom(roomId))) {
+            socket.emit('chat:error', { error: 'Entre na sala antes de enviar mensagens' })
+            return
+        }
 
         if (!text) {
             return
         }
 
-        const name = String(payload?.name ?? '').trim() || 'anônimo'
+        const { userId, userName } = socket.data
+        const sentAt = new Date().toISOString()
 
-        const message = text.slice(0, 500)
-        const sentAt = Date.now()
-        const ip = ipOf(context.socket)
-
-        await context.notify('chat:message', { name, text: message, sentAt })
-
-        // Gravar no banco não é trabalho do websocket: entrega o job à fila save-message e segue
-        await SaveMessageJob.dispatch('save-message', { ip, name, message, sentAt })
+        await notify('chat:message', { roomId, userId, userName, text, sentAt })
+        await SaveMessageJob.dispatch('save-message', { courseId: roomId, userId, text, sentAt })
     }
 })
