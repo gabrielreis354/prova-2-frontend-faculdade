@@ -1,134 +1,98 @@
-# Prova 2 · Frontend · UNIFAAT 2026.2 · Faculdade
-
-> **README provisório, para o grupo.** Antes da entrega, ele será substituído pelo README oficial no template da prova, que é o que o professor segue para rodar o projeto.
-
-## ⏰ Datas que não podem passar
-
-| Data | O quê |
-| --- | --- |
-| **14/12/2026 (segunda)** | **Aula oficial. OS TRÊS precisam ir e assinar a lista.** Quem faltar fica com **nota ZERO**, mesmo com o projeto entregue. |
-| **15/12/2026 às 23:59:59** | Último commit que conta e PR de entrega aberto (pelo Gabriel) |
+# Prova 2 · Frontend · UNIFAAT 2026.2
 
 ## Grupo
 
-| # | Nome | RA | Parte |
-| --- | --- | --- | --- |
-| 1 | Gabriel Reis Cunha | 6325149 | [Parte 1: Infra e API](specs/014-prova2-projeto-grupo/parte-1-gabriel.md) |
-| 2 | Sirlande Martins | 6325269 | [Parte 2: Worker, Websocket, Busca, Cache, MCP, Observabilidade](specs/014-prova2-projeto-grupo/parte-2-sirlande.md) |
-| 3 | Weslley Lucas | 6325226 | [Parte 3: Frontend (React + TS)](specs/014-prova2-projeto-grupo/parte-3-weslley.md) |
+| Integrante | Nome | RA | GitHub | O que fez |
+| --- | --- | --- | --- | --- |
+| 1 | Gabriel Reis Cunha | 6325149 | https://github.com/gabrielreis354 | Docker Compose, redes, modelo de dados, login por cookie, API Contextual (`/me`), CRUDs, upload de foto e matrícula |
+| 2 | Sirlande Martins | 6325269 | https://github.com/PREENCHER-USUARIO-SIRLANDE | Workers e Jobs, Elasticsearch, cache Redis, websocket (chat), servidor MCP, Prometheus e Grafana |
+| 3 | Weslley Lucas | 6325226 | https://github.com/lucaskenway | Frontend React + TypeScript: tipos e generics, cliente da API e as 9 views |
 
-## O que é a prova, em 1 minuto
+## Tema
 
-A prova é um **projeto em grupo** e não tem prova escrita. Partimos da API do DW (usuários, endereços, cursos, login JWT, upload de foto) e a transformamos numa **arquitetura de vários servidores**, com um **frontend React + TypeScript** por cima. Tudo sobe com **um comando** (`docker compose up -d --build`).
+**Faculdade:** alunos se matriculam em cursos, mantêm endereços e uma foto, conversam no chat do curso e são encontrados por uma busca.
 
-O professor **clona este repositório, segue o README e confere se cada peça está no lugar certo**. Usar IA é permitido e não há arguição. **Vale o que roda.**
+Entidades: `User`, `Address` e `Course` (mais `Message`, do chat). Relação 1×N: `User` → `Address`. Relação N×N: `User` ↔ `Course` (a matrícula, pela pivô `course_user`). Imagem: campo `picture` da entidade `User`. A sala do chat é um curso: só entra quem está matriculado.
 
-**Documentos oficiais da prova** (leiam pelo menos o briefing):
-- Regras de entrega: https://github.com/luan-tavares/unifaat-2026-frontend/tree/main/aulas/prova-2
-- O que o projeto precisa ter: `aulas/prova-2/briefing.md` no mesmo repositório
+## Como rodar (do zero)
 
-## Nosso tema: Faculdade
-
-| | |
-| --- | --- |
-| **Entidades** | `User`, `Address` e `Course` (mais `Message`, do chat) |
-| **Relação 1×N** | um usuário tem vários endereços |
-| **Relação N×N** | usuário ↔ curso (matrícula), pela tabela pivô `course_user` |
-| **Imagem** | foto do usuário (`picture`) |
-| **Sala do chat** | um curso; **só entram os matriculados** |
-| **Busca (Elasticsearch)** | usuários por nome ou e-mail |
-| **Cache (Redis)** | listagens de usuários e de cursos |
-
-## A arquitetura
-
-O projeto tem **5 entrypoints**. Cada um é um processo com container próprio e com a sua **unidade de execução**:
-
-| Entrypoint | Unidade | Pasta | Quem chama |
-| --- | --- | --- | --- |
-| `_web.js` | Controller | `src/app/Http/Controllers` | o navegador (HTTP) |
-| `_websocket.js` | Event | `src/app/Events/Chat` | o chat (Socket.IO) |
-| `_worker.js --queue=x` | Job | `src/app/Jobs` | a fila do RabbitMQ |
-| `_command.js` | Command | `src/app/Commands` | o terminal |
-| `_mcp.js` | Tool | `src/app/Tools` | uma IA, por MCP |
-
-**A regra de negócio fica SEMPRE em `src/app/Services`.** Controller, Event, Job, Tool e Command só chamam o Service. Regra copiada em dois lugares é erro na correção.
-
-**Dados:** Postgres, RabbitMQ, Elasticsearch e Redis.
-**Observabilidade:** Prometheus e Grafana.
-**Frontend:** o Vite compila `src/resources/` **dentro do Docker** para um volume que o Nginx serve.
-
-**Duas redes:**
-- `edge-network`: o que o navegador alcança.
-- `data-network`: os bancos. **Nenhum banco tem porta aberta para fora.**
-
-## Como a nota é composta (10 pontos)
-
-| # | Item | Pontos | Parte |
-| --- | --- | --- | --- |
-| 1 | Docker Compose, volume de estáticos, `.env` e entrega | 1,0 | 1 |
-| 2 | Redes: fronteira e dados | 1,0 | 1 |
-| 3 | Entrypoints e unidades de execução | 1,5 | 1 + 2 |
-| 4 | Websocket, Events, Worker e Jobs | 1,5 | 2 |
-| 5 | Elasticsearch e Redis | 1,0 | 2 |
-| 6 | Servidor MCP (3 Tools) | 0,5 | 2 |
-| 7 | Observabilidade | 0,5 | 2 |
-| 8 | API, modelo de dados, cookie e API Contextual | 1,0 | 1 |
-| 9 | Tipagem e generics | 1,0 | 3 |
-| 10 | Views React e fontes ECMAScript | 1,0 | 3 |
-
-**O que zera um item** (cuidado!):
-- banco com porta publicada ou na `edge-network`;
-- regra de negócio no Controller, Event ou Tool;
-- Event que grava no banco direto (tem de ser via Job);
-- websocket sem JWT;
-- rota `/me` que aceita id vindo do cliente;
-- JWT em `localStorage`;
-- `any` no TypeScript;
-- `require`;
-- senha sem `bcrypt`;
-- segredo commitado;
-- build do Vite fora do Docker.
-
-## 👉 Divisão do trabalho
-
-**Comece por aqui:** [specs/014-prova2-projeto-grupo/divisao.md](specs/014-prova2-projeto-grupo/divisao.md). Ele tem o **contrato entre as partes** (tabelas, rotas, filas, eventos do chat), o fluxo de git e o cronograma.
-
-Depois, **a sua parte**:
-- **Gabriel:** [parte-1-gabriel.md](specs/014-prova2-projeto-grupo/parte-1-gabriel.md). Docker, redes, banco, login/cookie, rotas `/me`, CRUDs, README final e PR de entrega.
-- **Sirlande:** [parte-2-sirlande.md](specs/014-prova2-projeto-grupo/parte-2-sirlande.md). Worker/Jobs, Elasticsearch, Redis, websocket (chat), MCP, Prometheus/Grafana.
-- **Weslley:** [parte-3-weslley.md](specs/014-prova2-projeto-grupo/parte-3-weslley.md). Tipos e generics, cliente da API e as 9 telas (login → chat).
-
-Contexto da decisão (spec, plano técnico, tarefas): [spec.md](specs/014-prova2-projeto-grupo/spec.md) · [plan.md](specs/014-prova2-projeto-grupo/plan.md) · [tasks.md](specs/014-prova2-projeto-grupo/tasks.md)
-
-## Primeiros passos (cada integrante)
+Requisitos: Docker com Compose v2. As portas 8080, 3002, 3003, 5172 e 15672 precisam estar livres. A primeira subida baixa e compila tudo (alguns minutos).
 
 ```sh
-# 1. aceite o convite de colaborador no GitHub (chega por e-mail)
 git clone https://github.com/gabrielreis354/prova-2-frontend-faculdade.git
 cd prova-2-frontend-faculdade
-
-# 2. confira que os commits vão sair com A SUA conta (obrigatório para a nota individual)
-git config user.name "Seu Nome"
-git config user.email "seu-email-do-github@exemplo.com"
-
-# 3. suba o projeto
-cp .env.example .env        # preencha as senhas e o JWT_SECRET
+cp .env.example .env
 docker compose up -d --build
-docker compose ps           # todos "Up"
-
-# 4. trabalhe numa branch da sua parte e abra PR para a main
-git switch -c p2/sync-elastic-job     # p1/... Gabriel · p2/... Sirlande · p3/... Weslley
-git add . && git commit -m "feat(worker): SyncElasticJob na fila sync-elastic"
-git push -u origin p2/sync-elastic-job
+docker compose run --rm nodecommand-container node _command.js migrate
+docker compose run --rm nodecommand-container node _command.js seed
+docker compose run --rm nodecommand-container node _command.js reindex
 ```
 
-**Regras rápidas:**
-- Nunca commitar `.env`, `node_modules` ou `src/public/`.
-- Padrão do curso:
-  - sem `else`;
-  - só `const`;
-  - sem `any`;
-  - `import`/`export`;
-  - booleanos `isXxx`.
-- **Todos precisam ter commits** no histórico. Quem não aparecer perde nota.
-- Mudou alguma coisa do contrato (rota, payload, evento)? **Avise no grupo antes.**
+Variáveis do `.env` que **precisam ser preenchidas**: nenhuma. O `.env.example` já tem valores de desenvolvimento que funcionam como estão.
+
+O `up` demora porque o Vite compila o frontend **dentro do Docker** e o resultado vai para o volume `public-volume`, que o Nginx serve. O RabbitMQ leva alguns segundos para ficar pronto, e os workers e o websocket reconectam sozinhos até ele responder. Confira com `docker compose ps`: todos devem estar `Up`.
+
+## Endereços
+
+| O que | URL |
+| --- | --- |
+| Aplicação (Nginx) | http://localhost:8080 |
+| Grafana | http://localhost:3002 (usuário `admin`, senha `admin`) |
+| Painel do RabbitMQ | http://localhost:15672 (usuário `faculdade`, senha `faculdade-dev`) |
+| Servidor MCP | http://localhost:3003/mcp |
+| Vite HMR (só desenvolvimento) | http://localhost:5172 |
+
+Portas publicadas no host: Nginx, MCP, Grafana, painel do RabbitMQ e o HMR do Vite. O HMR é um servidor de desenvolvimento das views (não é a aplicação); a porta 5672 do RabbitMQ **não** é publicada, só o painel 15672. Postgres, Redis, Elasticsearch e Prometheus **não têm porta publicada**.
+
+## Usuário de teste
+
+E-mail: `teste@exemplo.com` · Senha: `123456`
+
+O seed também cria 10 alunos (`alice.souza@example.com`, senha `senha123`, entre outros), 5 cursos, endereços e as matrículas. O usuário de teste está matriculado em **Frontend** e **Banco de Dados**.
+
+Para chamar a API com `curl` (o token vai no cookie `auth_token`):
+
+```sh
+TOKEN=$(curl -s -X POST localhost:8080/api/login -d 'email=teste@exemplo.com&password=123456' | python3 -c "import json,sys;print(json.load(sys.stdin)['token'])")
+curl -s localhost:8080/api/me --cookie "auth_token=$TOKEN"
+```
+
+## Como provar cada servidor
+
+| Item | Comando ou clique | Resultado esperado |
+| --- | --- | --- |
+| Redes (fronteira e dados) | `docker network inspect prova-2-frontend-faculdade_edge-network --format '{{range .Containers}}{{.Name}} {{end}}'` e o mesmo com `data-network` | `edge`: nginx, nodevitehmr, nodeweb, nodewebsocket, nodemcp, grafana. `data`: nodeweb, nodewebsocket, nodemcp, grafana, os dois workers, postgres, elasticsearch, redis, rabbitmq, prometheus |
+| Banco escondido | `nc -zv localhost 5432` (e `9200`, `6379`, `5672`, `9090`) | recusa em todas |
+| Nginx não alcança o banco | `docker compose exec nginx-container nc -zv postgres_host 5432` | falha (`bad address`) |
+| `nodeweb` é a ponte | `docker compose exec nodeweb-container bash -c '</dev/tcp/postgres_host/5432 && echo conectou'` | `conectou` |
+| Volume de estáticos | `docker compose down -v && docker compose up -d --build` | o site volta sozinho em http://localhost:8080 |
+| Login por cookie e API Contextual | `curl -i localhost:8080/api/me` e depois com o `--cookie` do bloco acima | `401 Token ausente`; com o cookie, o perfil do dono do token (sem `password`) |
+| Upload de imagem | `curl -F picture=@foto.png localhost:8080/api/me/picture --cookie "auth_token=$TOKEN"` e depois `GET /api/me/picture` | extensão inválida (`.pdf`) dá `400`; a imagem enviada volta idêntica |
+| Fila e worker | `docker compose logs nodeworkersyncelastic-container` e `nodeworkersavemessage-container` | o `SyncElasticJob` e o `SaveMessageJob` rodando |
+| Websocket | duas abas logadas (usuários diferentes) na mesma sala, em http://localhost:8080/chat | a mensagem e o "digitando…" aparecem nas duas |
+| Elasticsearch | tela de busca (http://localhost:8080/search) ou `curl "localhost:8080/api/search/users?q=alcie" --cookie "auth_token=$TOKEN"` | resultados (com tolerância a erro de digitação), sem `password` |
+| Cache Redis | `curl -i "localhost:8080/api/courses?page=1" --cookie "auth_token=$TOKEN"` duas vezes | `X-Cache: MISS` e depois `HIT` |
+| MCP | `curl -s -X POST localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'` | as 3 Tools (`buscar_usuarios`, `listar_cursos`, `ultimas_mensagens_da_sala`) |
+| Observabilidade | painel do Grafana, depois de navegar um pouco no site | gráficos com tráfego; `curl -i localhost:8080/api/metrics` dá `404` |
+
+## Diagramas
+
+- Modelo de dados: [docs/modelo.md](docs/modelo.md)
+- Arquitetura: [docs/arquitetura.md](docs/arquitetura.md)
+
+## Desenvolvimento
+
+- O Nodemon dentro dos containers pode não detectar mudanças de arquivos quando o projeto está em `/mnt/c` (WSL). Se a API ou um worker continuar com o código antigo: `docker compose restart nodeweb-container` (ou o serviço alterado).
+- Comandos: `migrate`, `migrate:rollback`, `seed` e `reindex`, sempre com `docker compose run --rm nodecommand-container node _command.js <comando>`.
+
+## O que não ficou pronto
+
+⏳ **PENDENTE (Parte 2), apagar este bloco quando cada item estiver entregue e provado:**
+
+- servidor websocket do chat (`chat:join`, `chat:message`, `chat:typing`) e `SaveMessageJob` com o modelo novo de mensagens;
+- rota `GET /search/users` e o Command `reindex`;
+- cache Redis nas listagens, com o cabeçalho `X-Cache`;
+- servidor MCP com as 3 Tools;
+- métricas próprias do Prometheus e o painel do Grafana.
+
+Fora isso, nada.
