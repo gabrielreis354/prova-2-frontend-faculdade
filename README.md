@@ -78,6 +78,33 @@ curl -s localhost:8080/api/me --cookie "auth_token=$TOKEN"
 | MCP | `curl -s -X POST localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'` | as 3 Tools (`buscar_usuarios`, `listar_cursos`, `ultimas_mensagens_da_sala`) |
 | Observabilidade | painel do Grafana, depois de navegar um pouco no site | gráficos com tráfego; `curl -i localhost:8080/api/metrics` dá `404` |
 
+### Resultados obtidos (12/12/2026, em uma cópia limpa do projeto)
+
+```text
+edge-network: nginx nodevitehmr nodeweb nodewebsocket nodemcp grafana
+data-network: nodeweb nodewebsocket nodemcp grafana nodeworkersyncelastic nodeworkersavemessage
+              postgres elasticsearch redis rabbitmq prometheus
+
+host  -> 9200, 6379, 5672, 9090        recusadas
+nginx -> postgres_host 5432            nc: bad address 'postgres_host'
+nodeweb -> postgres_host 5432          conectou
+
+nodeworkersavemessage  | Mensagem 2 do usuário 1 salva na sala 1
+nodeworkersavemessage  | Job executado: SaveMessageJob
+nodeworkersyncelastic  | Usuário 11 sincronizado no Elasticsearch: created
+nodeworkersyncelastic  | Job executado: SyncElasticJob
+```
+
+Se a porta 5432 responder no host, confira se há um PostgreSQL instalado na própria máquina: o do projeto não é publicado (`docker compose ps` mostra `5432/tcp`, sem `->`).
+
+O `down -v` do teste do volume também apaga o banco: rode de novo `migrate`, `seed` e `reindex`.
+
+### Painel do Grafana com tráfego
+
+Abra http://localhost:3002/d/faculdade (requisições por rota, taxa de erro 4xx/5xx, acerto do cache e Jobs despachados).
+
+![Painel do Grafana com tráfego](docs/grafana.png)
+
 ### Servidor MCP: `tools/call` e pergunta à IA
 
 ```sh
@@ -108,8 +135,4 @@ A sala só tem mensagens depois que alguém conversa no chat: o seed não cria n
 
 ## O que não ficou pronto
 
-⏳ **PENDENTE (Parte 2), apagar este bloco quando cada item estiver entregue e provado:**
-
-- painel do Grafana com as métricas próprias (os contadores já existem na API).
-
-Fora isso, nada.
+Nada: todos os itens do briefing foram entregues.

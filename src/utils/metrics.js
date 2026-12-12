@@ -1,8 +1,8 @@
 import { Registry, Histogram, Counter, collectDefaultMetrics } from 'prom-client'
 
 /**
- * Métricas do nodeweb, no formato que o Prometheus lê (GET /metrics).
- * O nodeweb só EXPÕE os números; quem busca (pull) e guarda é o Prometheus, quem desenha é o Grafana.
+ * Métricas deste processo (nodeweb ou nodewebsocket), no formato que o Prometheus lê (GET /metrics).
+ * O processo só EXPÕE os números; quem busca (pull) e guarda é o Prometheus, quem desenha é o Grafana.
  */
 export const register = new Registry()
 

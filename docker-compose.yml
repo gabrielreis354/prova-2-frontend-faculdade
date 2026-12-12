@@ -280,7 +280,8 @@ services:
     restart: unless-stopped
     depends_on:
       - nodeweb-container
-    # sem "ports": coleta o /metrics do nodeweb pela data-network; quem mostra é o Grafana
+      - nodewebsocket-container
+    # sem "ports": coleta o /metrics do nodeweb e do nodewebsocket pela data-network; quem mostra é o Grafana
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-volume:/prometheus
@@ -296,9 +297,6 @@ services:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?vazio no .env, rode sh docker/gerar-segredos.sh}
       GF_USERS_ALLOW_SIGN_UP: "false"
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
     depends_on:
       - prometheus-container
     ports:

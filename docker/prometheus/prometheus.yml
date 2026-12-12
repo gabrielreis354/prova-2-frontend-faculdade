@@ -7,3 +7,9 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["nodeweb_host:3000"]   # alias do nodeweb na data-network (não passa pelo nginx)
+
+  # O SaveMessageJob é despachado pelo websocket: cada processo conta os próprios Jobs
+  - job_name: nodewebsocket
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["nodewebsocket_host:3001"]
