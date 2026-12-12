@@ -1,0 +1,4 @@
+# Scripts e .env rodam em shell Linux: sempre LF, mesmo em clone no Windows
+*.sh text eol=lf
+.env.example text eol=lf
+.env.docker text eol=lf

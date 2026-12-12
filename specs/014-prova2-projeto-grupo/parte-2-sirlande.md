@@ -36,7 +36,8 @@ A Parte 1 (Gabriel) e a Parte 3 (Weslley) estão na `main`. **Comece com `git pu
 
 **Como rodar na sua máquina:**
 ```sh
-git pull && cp .env.example .env          # os valores já funcionam sem editar
+git pull && cp .env.example .env
+sh docker/gerar-segredos.sh               # preenche as senhas e o JWT_SECRET
 docker compose up -d --build              # 1ª vez: alguns minutos
 docker compose run --rm nodecommand-container node _command.js migrate
 docker compose run --rm nodecommand-container node _command.js seed
@@ -47,6 +48,31 @@ docker compose run --rm nodecommand-container node _command.js seed
 - Ao terminar de testar: `docker compose down` (libera a memória; o Elasticsearch é pesado).
 
 **Quando terminar, no README da raiz:** apague o bloco "⏳ PENDENTE (Parte 2)" e confira se cada linha da tabela "Como provar cada servidor" funciona com o seu código. Cole as saídas reais no PR.
+
+## Decisões aprovadas (11/12/2026)
+
+| # | Decisão |
+| --- | --- |
+| D1 | A API mantém uma só conexão com o RabbitMQ, sempre aberta |
+| D2 | Criar `DELETE /me`, que também despacha o `SyncElasticJob` (combinar com o Gabriel) |
+| D3 | O websocket também expõe `/metrics`, só na `data-network`, para contar o `SaveMessageJob` |
+| D4 | Na busca, o Elasticsearch acha os ids e o Postgres traz os dados |
+| D5 | `chat:typing` não volta para quem está digitando |
+| D6 | Painel do Grafana só com Prometheus: requisições, erros, cache e Jobs |
+| D7 | Remover o assistente `@ia` (Bedrock) |
+| D8 | 4 PRs em sequência: `p2/elastic-cache`, `p2/websocket`, `p2/mcp`, `p2/observabilidade` |
+
+### Segurança (branch `p2/seguranca`, antes dos 4 PRs)
+
+| # | Medida |
+| --- | --- |
+| S1 | `.env.example` sem segredos; `docker/gerar-segredos.sh` os gera e o Compose não sobe sem eles |
+| S2 | README sem as credenciais dos painéis (fica só o usuário de teste, exigido pelo briefing) |
+| S3 | MCP, Grafana, painel do RabbitMQ e HMR só em `127.0.0.1` |
+| S4 | Dependências corrigidas com `npm audit fix`, sem `--force` |
+| S5 | Limite de tentativas de login por IP, no Nginx |
+| S6 | Nginx sem listagem de pastas e com envio máximo de 6 MB (foto de 5 MB + cabeçalhos do formulário) |
+| S7 | Cabeçalhos de segurança no Nginx; Nginx e Express não anunciam a versão |
 
 ## Preparação · 07–08/12
 1. Aceitar o convite de colaboradora no GitHub, clonar `gabrielreis354/prova-2-frontend-faculdade` e configurar `git config user.name` e `user.email` **com a sua conta**.

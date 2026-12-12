@@ -4,6 +4,7 @@
 #   data-network  -> dados: bancos, fila, cache, workers e commands; nada daqui tem porta publicada
 # Portas publicadas: Nginx (aplicação), MCP (harness de IA), Grafana (painel),
 # RabbitMQ 15672 (só o painel de gestão) e Vite HMR 5172 (só desenvolvimento das views).
+# Só o Nginx aceita a rede local; as outras ficam em 127.0.0.1 (apenas este computador).
 
 # Endereços dos serviços de dados, iguais para todo container Node (alias na data-network)
 x-data-hosts: &data-hosts
@@ -15,6 +16,7 @@ x-data-hosts: &data-hosts
   RABBITMQ_PORT: 5672
   REDIS_HOST: redis_host
   REDIS_PORT: 6379
+  JWT_SECRET: ${JWT_SECRET:?vazio no .env, rode sh docker/gerar-segredos.sh}   # sem segredo, o compose nem sobe
 
 x-node-env-files: &node-env-files
   - .env
@@ -140,7 +142,7 @@ services:
       postgres-container: { condition: service_healthy }
       elasticsearch-container: { condition: service_healthy }
     ports:
-      - "${MCP_PORT:-3003}:3003"   # o harness (Claude, Cursor...) conecta em http://localhost:3003/mcp
+      - "127.0.0.1:${MCP_PORT:-3003}:3003"   # o harness (Claude, Cursor...) conecta em http://localhost:3003/mcp
     restart: unless-stopped
     networks:
       edge-network:   # a IA chega por aqui (porta publicada)
@@ -172,7 +174,7 @@ services:
       - ./src/resources:/app/resources
     restart: unless-stopped
     ports:
-      - "5172:5172"   # justificativa: servidor de HMR para desenvolver as views (não é a aplicação)
+      - "127.0.0.1:5172:5172"   # justificativa: servidor de HMR para desenvolver as views (não é a aplicação)
     networks:
       - edge-network
 
@@ -202,7 +204,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?vazio no .env, rode sh docker/gerar-segredos.sh}
       POSTGRES_DB: ${POSTGRES_DB}
       TZ: America/Sao_Paulo
     # sem "ports": só a data-network alcança o banco
@@ -242,10 +244,10 @@ services:
     image: rabbitmq:3.13.1-management-alpine
     restart: unless-stopped
     ports:
-      - "${RABBITMQ_PANEL_PORT:-15672}:15672"   # justificativa: só o painel de gestão (ver filas e jobs); a 5672 NÃO é publicada
+      - "127.0.0.1:${RABBITMQ_PANEL_PORT:-15672}:15672"   # justificativa: só o painel de gestão (ver filas e jobs); a 5672 NÃO é publicada
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?vazio no .env, rode sh docker/gerar-segredos.sh}
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       start_period: 90s   # a primeira subida (volume vazio) é lenta
@@ -292,7 +294,7 @@ services:
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?vazio no .env, rode sh docker/gerar-segredos.sh}
       GF_USERS_ALLOW_SIGN_UP: "false"
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -300,7 +302,7 @@ services:
     depends_on:
       - prometheus-container
     ports:
-      - "${GRAFANA_PORT:-3002}:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3002}:3000"
     volumes:
       - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana-volume:/var/lib/grafana
