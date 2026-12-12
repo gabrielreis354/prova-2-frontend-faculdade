@@ -21,6 +21,7 @@ const UserModel = sequelize.define(
             unique: true
         },
 
+        // Hash bcrypt. Nunca sai nas respostas: o defaultScope abaixo omite o campo
         password: {
             type: DataTypes.TEXT,
             allowNull: false
@@ -29,44 +30,22 @@ const UserModel = sequelize.define(
         picture: {
             type: DataTypes.TEXT,
             allowNull: true
-        },
-
-        job_title: {
-            type: DataTypes.STRING(100),
-            allowNull: true
-        },
-
-        bio: {
-            type: DataTypes.TEXT,
-            allowNull: true
-        },
-
-        city: {
-            type: DataTypes.STRING(100),
-            allowNull: true
-        },
-
-        state: {
-            type: DataTypes.CHAR(2),
-            allowNull: true
-        },
-
-        birth_date: {
-            type: DataTypes.DATEONLY,
-            allowNull: true
-        },
-
-        is_active: {
-            type: DataTypes.BOOLEAN,
-            allowNull: false,
-            defaultValue: true
         }
     },
     {
         tableName: 'users',
         timestamps: true,
         createdAt: 'created_at',
-        updatedAt: 'updated_at'
+        updatedAt: 'updated_at',
+        defaultScope: {
+            attributes: { exclude: ['password'] }
+        },
+        scopes: {
+            // Só o login usa: UserModel.scope('withPassword').findOne(...)
+            withPassword: {
+                attributes: { include: ['password'] }
+            }
+        }
     }
 )
 

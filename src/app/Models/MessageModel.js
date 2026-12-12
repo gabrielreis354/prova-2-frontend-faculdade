@@ -1,6 +1,7 @@
 import { DataTypes } from 'sequelize'
 import sequelize from '../../database/connections/sequelize.js'
 
+// Mensagem do chat: a sala é um curso
 const MessageModel = sequelize.define(
     'MessageModel',
     {
@@ -10,30 +11,26 @@ const MessageModel = sequelize.define(
             autoIncrement: true
         },
 
-        ip: {
-            type: DataTypes.STRING(45),
+        course_id: {
+            type: DataTypes.INTEGER,
             allowNull: false
         },
 
-        name: {
-            type: DataTypes.STRING,
+        user_id: {
+            type: DataTypes.INTEGER,
             allowNull: false
         },
 
-        message: {
+        text: {
             type: DataTypes.TEXT,
             allowNull: false
-        },
-
-        date: {
-            type: DataTypes.DATE,
-            allowNull: false,
-            defaultValue: DataTypes.NOW
         }
     },
     {
         tableName: 'messages',
-        timestamps: false
+        timestamps: true,
+        createdAt: 'created_at',
+        updatedAt: false
     }
 )
 

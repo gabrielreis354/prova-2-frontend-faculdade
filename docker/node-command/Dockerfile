@@ -16,5 +16,5 @@ RUN npm install -g nodemon && npm install
 # Foi comentado pois foi exposto no docker compose
 # EXPOSE 3000
 
-# Comando padrão ao iniciar o container
-ENTRYPOINT ["node", "_command.js"]
+# Sem ENTRYPOINT: o README roda "docker compose run --rm nodecommand-container node _command.js migrate"
+CMD ["node", "_command.js", "--help"]

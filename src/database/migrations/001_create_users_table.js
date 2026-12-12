@@ -13,7 +13,5 @@ export async function up(db) {
 }
 
 export async function down(db) {
-  await db.query(`
-    DROP TABLE users
-  `)
+  await db.query(`DROP TABLE users`)
 }
