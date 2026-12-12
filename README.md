@@ -78,6 +78,24 @@ curl -s localhost:8080/api/me --cookie "auth_token=$TOKEN"
 | MCP | `curl -s -X POST localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'` | as 3 Tools (`buscar_usuarios`, `listar_cursos`, `ultimas_mensagens_da_sala`) |
 | Observabilidade | painel do Grafana, depois de navegar um pouco no site | gráficos com tráfego; `curl -i localhost:8080/api/metrics` dá `404` |
 
+### Servidor MCP: `tools/call` e pergunta à IA
+
+```sh
+curl -s -X POST localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"buscar_usuarios","arguments":{"termo":"alcie"}}}'
+# {"total": 1, "alunos": [{"id": 2, "nome": "Alice Souza", "email": "alice.souza@example.com"}]}
+```
+
+Para conectar o Claude Code: `claude mcp add --transport http faculdade http://localhost:3003/mcp`. Perguntas feitas à IA em 11/12/2026 e as Tools que ela escolheu sozinha:
+
+| Pergunta | Tool escolhida | Resposta |
+| --- | --- | --- |
+| Quais alunos têm o nome parecido com Alcie? | `buscar_usuarios` (`termo: "Alcie"`) | Alice Souza |
+| Quem é o professor de Banco de Dados? | `listar_cursos` | Ricardo Alves |
+| O que a turma de Frontend falou no chat por último? | `listar_cursos`, para achar o id, e depois `ultimas_mensagens_da_sala` (`cursoId: 1`) | resumo das 3 mensagens da sala |
+
+A sala só tem mensagens depois que alguém conversa no chat: o seed não cria nenhuma.
+
 ## Diagramas
 
 - Modelo de dados: [docs/modelo.md](docs/modelo.md)
@@ -92,7 +110,6 @@ curl -s localhost:8080/api/me --cookie "auth_token=$TOKEN"
 
 ⏳ **PENDENTE (Parte 2), apagar este bloco quando cada item estiver entregue e provado:**
 
-- servidor MCP com as 3 Tools;
 - painel do Grafana com as métricas próprias (os contadores já existem na API).
 
 Fora isso, nada.
