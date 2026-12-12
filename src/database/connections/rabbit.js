@@ -30,8 +30,8 @@ export default (() => {
             return connection;
         }
 
-        const maxAttempts = 10;
-        const retryDelayMs = 4;
+        const maxAttempts = 40; // 40 x 3 s: cobre a primeira subida lenta do RabbitMQ
+        const retryDelaySeconds = 3; // sleep() recebe SEGUNDOS
 
         for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
             try {
@@ -40,12 +40,13 @@ export default (() => {
                 return connection;
             } catch (error) {
                 if (attempt === maxAttempts) {
-                    console.error(`RabbitMQ falhou após ${maxAttempts} tentativas. Host=${rabbitHost}:${rabbitPort} URL=${rabbitUrl ? rabbitUrl : JSON.stringify(rabbitOptions)}`);
+                    // Só host e porta: a URL/opções carregam usuário e senha e não podem ir para o log
+                    console.error(`RabbitMQ falhou após ${maxAttempts} tentativas. Host=${rabbitHost}:${rabbitPort}`);
                     throw error;
                 }
 
-                console.warn(`RabbitMQ conexão falhou (tentativa ${attempt}/${maxAttempts}), retry em ${retryDelayMs / 1000}s...`);
-                await sleep(retryDelayMs);
+                console.warn(`RabbitMQ conexão falhou (tentativa ${attempt}/${maxAttempts}), retry em ${retryDelaySeconds}s...`);
+                await sleep(retryDelaySeconds);
 
                 console.log(`Tentando conectar novamente ao RabbitMQ (tentativa ${attempt + 1}/${maxAttempts})...`);
             }
