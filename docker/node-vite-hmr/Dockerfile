@@ -8,6 +8,8 @@ WORKDIR /app
 COPY src/package*.json ./
 COPY src/resources/ ./resources/
 COPY src/vite.config.js ./
+# tsconfig.json para o "npx tsc --noEmit" rodar dentro do container
+COPY src/tsconfig.json ./
 
 # Instala dependências + nodemon para "ouvir" as mudanças
 RUN npm install && npm install -g vite
