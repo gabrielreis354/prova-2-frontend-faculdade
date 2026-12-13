@@ -123,6 +123,32 @@ Para conectar o Claude Code: `claude mcp add --transport http faculdade http://l
 
 A sala só tem mensagens depois que alguém conversa no chat: o seed não cria nenhuma.
 
+## Frontend: as 9 views
+
+Roteiro executado com Playwright em 12/12/2026, com o projeto rodando no Docker (http://localhost:8080). `tsc --noEmit` sem erros e nenhum `any`, `require`, `else` ou `var` em `src/resources/js`:
+
+```sh
+docker compose exec nodevitehmr-container npx tsc --noEmit
+grep -rnE ":\s*any\b|as any|<any>" src/resources/js                       # vazio
+grep -rnE "require\(|module\.exports|\belse\b|\bvar\b" src/resources/js   # vazio
+```
+
+| View | O que foi conferido | Tela |
+| --- | --- | --- |
+| V1 Login | senha errada mostra "E-mail ou senha incorretos."; a certa grava o cookie e abre `/users` | [print](docs/telas/v1-login-erro.png) |
+| V2 Usuários | tabela paginada; selo `cache: MISS` e, ao recarregar, `cache: HIT` | [print](docs/telas/v2-users.png) |
+| V3 Meu perfil | foco no primeiro campo, edita o nome e mostra a mensagem de sucesso | [print](docs/telas/v3-profile.png) |
+| V4 Minha foto | `.pdf` recusado antes de enviar; `.png` com preview, envio e a foto atual via blob | [print](docs/telas/v4-picture.png) |
+| V5 Endereços | criar, editar e excluir | [print](docs/telas/v5-addresses.png) |
+| V6 Cursos | criar e excluir com o mesmo `CrudManager` da V5 | [print](docs/telas/v6-courses.png) |
+| V7 Matrícula | marcar um curso e salvar: "Matrícula salva: 3 curso(s)" | [print](docs/telas/v7-enrollment.png) |
+| V8 Busca | "alcie" com debounce: uma única requisição, 1 resultado (Alice Souza) | [print](docs/telas/v8-search.png) |
+| V9 Chat | duas sessões (Usuário de Teste e Carla Mendes) na sala Frontend: os dois online, "digitando…" e as mensagens nas duas abas | [aba A](docs/telas/v9-chat-aba-a.png) · [aba B](docs/telas/v9-chat-aba-b.png) · [digitando](docs/telas/v9-chat-digitando.png) |
+
+Sem o cookie `auth_token` (apagado no navegador), abrir `/users` volta para `/login`.
+
+![Chat em duas abas](docs/telas/v9-chat-aba-a.png)
+
 ## Diagramas
 
 - Modelo de dados: [docs/modelo.md](docs/modelo.md)
